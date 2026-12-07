@@ -3,7 +3,7 @@ import { useContext, useEffect, useState, type ReactNode } from 'react';
 import { ArrowRight, Briefcase, MapPin, Menu, X } from 'lucide-react';
 import { api } from '../lib/api';
 import { COMPANY } from '../config';
-import { BASE, LangCtx, Link, useT, ErrorBox } from '../lib/ui';
+import { BASE, LangCtx, Link, useT, ErrorBox, useRevealScan, ScrollBar } from '../lib/ui';
 import type { Job } from '../lib/types';
 
 export const Logo = () => <img src={`${BASE}/logo.png`} alt="ALLIED-TEK" className="h-12 w-auto" />;
@@ -13,14 +13,15 @@ export function Layout({ children }: { children: ReactNode }) {
   const nav = [['/', t('หน้าแรก', 'Home')], ['/#jobs', t('ตำแหน่งงาน', 'Jobs')], ['/#about', t('เกี่ยวกับเรา', 'About')]];
   return (
     <div className="flex min-h-screen flex-col">
+      <ScrollBar />
       <header className="sticky top-0 z-20 border-b border-gray-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2">
           <Link to="/"><Logo /></Link>
           <nav className={`${open ? 'flex' : 'hidden'} absolute inset-x-0 top-full flex-col gap-4 border-b border-gray-200 bg-white p-4 md:static md:flex md:flex-row md:border-0 md:p-0`} onClick={() => setOpen(false)}>
-            {nav.map(([to, l]) => <a key={to} href={BASE + to} className="font-medium hover:text-brand">{l}</a>)}
+            {nav.map(([to, l]) => <a key={to} href={BASE + to} className="nav-link font-medium hover:text-brand">{l}</a>)}
           </nav>
           <div className="flex items-center gap-2">
-            {(['th', 'en'] as const).map(l => <button key={l} onClick={() => setLang(l)} className={`cursor-pointer px-1 font-semibold uppercase ${lang === l ? 'text-brand' : 'text-gray-400'}`}>{l}</button>)}
+            {(['th', 'en'] as const).map(l => <button key={l} onClick={() => setLang(l)} className={`lang-btn cursor-pointer px-1 font-semibold uppercase ${lang === l ? 'text-brand' : 'text-gray-400'}`}>{l}</button>)}
             <button className="p-2 md:hidden" aria-label="menu" onClick={() => setOpen(!open)}>{open ? <X /> : <Menu />}</button>
           </div>
         </div>
@@ -51,15 +52,26 @@ export function useJobs() {
 export function Home() {
   const t = useT(); const { lang } = useContext(LangCtx); const { jobs, error } = useJobs(); const [sel, setSel] = useState<Job | null>(null);
   const jobName = (j: Job) => lang === 'en' && j.nameEN ? j.nameEN : j.nameTH;
+  useRevealScan(jobs);
   useEffect(() => { if (jobs && location.hash) document.querySelector(location.hash)?.scrollIntoView(); }, [jobs]);
   return (
     <>
       <section className="hidden bg-white md:block">
-        <div className="relative mx-auto w-full max-w-[1672px] [container-type:inline-size]" style={{ aspectRatio: '1672 / 941' }}>
-          <img src={`${BASE}/hero-full.jpg`} alt="ALLIED-TEK" className="hero-img absolute inset-0 h-full w-full" />
-          <h1 className="reveal absolute whitespace-nowrap font-bold text-brand" style={{ '--d': '.5s', left: '4.8%', top: '27.5%', fontSize: '5.35cqw', lineHeight: 1.1, transform: 'skewX(-9deg)', transformOrigin: 'left bottom' } as React.CSSProperties}>ALLIED-TEK</h1>
+        <div className="relative mx-auto w-full max-w-[1672px] overflow-hidden [container-type:inline-size]" style={{ aspectRatio: '1672 / 941' }}
+          onMouseMove={e => { const r = e.currentTarget.getBoundingClientRect(); e.currentTarget.style.setProperty('--px', String(((e.clientX - r.left) / r.width - .5).toFixed(3))); e.currentTarget.style.setProperty('--py', String(((e.clientY - r.top) / r.height - .5).toFixed(3))); }}
+          onMouseLeave={e => { e.currentTarget.style.setProperty('--px', '0'); e.currentTarget.style.setProperty('--py', '0'); }}>
+          <div className="parallax absolute inset-0">
+            <img src={`${BASE}/hero-full.jpg`} alt="ALLIED-TEK" className="hero-img h-full w-full" />
+            <div className="glow-red" /><div className="glow-cool" />
+            <div className="machine" style={{ left: '46%', top: '7%', width: '20%', height: '20%' }} />
+            <div className="weld" style={{ left: '75.4%', top: '25.2%', width: '7.2%', height: '12.8%' }} />
+            {[[ '4cqw', '-7cqw', '2.1s', '0s' ], [ '6cqw', '-4.5cqw', '1.8s', '.35s' ], [ '7.5cqw', '-1.5cqw', '2.4s', '.8s' ], [ '3cqw', '-8.5cqw', '1.7s', '1.1s' ], [ '8.5cqw', '-5.5cqw', '2.2s', '1.5s' ], [ '5cqw', '-2.5cqw', '2s', '.6s' ]].map(([dx, dy, tt, dd], i) =>
+              <span key={i} className="spark" style={{ left: '79%', top: '30%', '--dx': dx, '--dy': dy, '--t': tt, '--d': dd } as React.CSSProperties} />)}
+            <div className="sweep" />
+          </div>
+          <h1 className="reveal shine absolute whitespace-nowrap font-bold" style={{ '--d': '.5s', left: '4.8%', top: '27.5%', fontSize: '5.35cqw', lineHeight: 1.1, transform: 'skewX(-9deg)', transformOrigin: 'left bottom' } as React.CSSProperties}>ALLIED-TEK</h1>
           <div className="slide-in absolute" style={{ '--d': '1.4s', left: '7.2%', top: '48.7%', width: '20.3%' } as React.CSSProperties}>
-            <Link to="/apply" className="flex w-full items-center justify-center gap-[1cqw] rounded-full bg-brand font-bold text-white shadow-lg transition hover:bg-red-800" >
+            <Link to="/apply" className="hero-btn flex w-full items-center justify-center rounded-full bg-brand font-bold text-white shadow-lg">
               <span className="flex items-center gap-[1cqw] py-[1.1cqw]" style={{ fontSize: '2.1cqw' }}>{t('สมัครงานกับเรา', 'Apply with us')} <ArrowRight style={{ width: '2.4cqw', height: '2.4cqw' }} /></span>
             </Link>
           </div>
@@ -74,20 +86,20 @@ export function Home() {
         <div className="relative mx-auto max-w-6xl px-4 py-16 sm:py-28 md:min-h-[460px]">
           <h1 className="text-3xl font-bold leading-snug sm:text-5xl">
             <span className="reveal block" style={{ '--d': '.2s' } as React.CSSProperties}>{t('ร่วมเป็นส่วนหนึ่งกับ', 'Build your career with')}</span>
-            <span className="reveal block text-brand" style={{ '--d': '.7s' } as React.CSSProperties}>ALLIED-TEK</span>
+            <span className="reveal shine block" style={{ '--d': '.7s' } as React.CSSProperties}>ALLIED-TEK</span>
           </h1>
           <p className="reveal mt-3 max-w-md text-lg" style={{ '--d': '1.3s' } as React.CSSProperties}>{t('สมัครงานออนไลน์ สะดวก รวดเร็ว ทุกที่ทุกเวลา', 'Apply online — quick and easy, anywhere, anytime')}</p>
           <div className="slide-in mt-6 inline-block" style={{ '--d': '1.9s' } as React.CSSProperties}><Link to="/apply" className="btn">{t('เริ่มกรอกใบสมัคร', 'Start application')} <ArrowRight size={18} /></Link></div>
         </div>
       </section>
       <section id="jobs" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-10">
-        <h2 className="mb-5 text-2xl font-bold">{t('ตำแหน่งงานที่เปิดรับสมัคร', 'Open positions')}</h2>
+        <h2 data-rv className="mb-5 text-2xl font-bold">{t('ตำแหน่งงานที่เปิดรับสมัคร', 'Open positions')}</h2>
         <ErrorBox msg={error} />
         {!jobs && <p className="animate-pulse">{t('กำลังโหลด…', 'Loading…')}</p>}
         {jobs && !jobs.length && !error && <p>{t('ขณะนี้ยังไม่มีตำแหน่งที่เปิดรับ', 'No open positions at the moment')}</p>}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {jobs?.map(j => (
-            <article key={j.id} className="card fade flex flex-col gap-3 p-5 transition hover:-translate-y-1">
+          {jobs?.map((j, i) => (
+            <article key={j.id} data-rv style={{ '--d': `${Math.min(i, 5) * 0.09}s` } as React.CSSProperties} className="card flex flex-col gap-3 p-5 transition hover:-translate-y-1 hover:shadow-xl">
               <div className="flex gap-3"><span className="h-fit rounded-xl bg-soft p-3 text-brand"><Briefcase /></span>
                 <div><h3 className="font-semibold">{jobName(j)}</h3><p className="flex flex-wrap items-center gap-1 text-sm text-gray-500">{j.department}{j.location && <><MapPin size={14} />{j.location}</>}</p></div></div>
               <button className="btn-o mt-auto" onClick={() => setSel(j)}>{t('ดูรายละเอียด', 'View details')} <ArrowRight size={16} /></button>
@@ -96,7 +108,7 @@ export function Home() {
         </div>
       </section>
       <section id="about" className="mx-auto max-w-6xl scroll-mt-20 px-4 pb-12">
-        <div className="card p-6"><h2 className="mb-2 text-xl font-bold">{t('เกี่ยวกับเรา', 'About us')}</h2><p>{COMPANY.name} — Grow Together</p></div>
+        <div data-rv className="card p-6"><h2 className="mb-2 text-xl font-bold">{t('เกี่ยวกับเรา', 'About us')}</h2><p>{COMPANY.name} — Grow Together</p></div>
       </section>
       {sel && (
         <div className="fixed inset-0 z-30 grid place-items-center bg-black/50 p-4" onClick={() => setSel(null)}>

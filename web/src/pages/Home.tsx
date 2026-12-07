@@ -54,7 +54,18 @@ export function Home() {
   useEffect(() => { if (jobs && location.hash) document.querySelector(location.hash)?.scrollIntoView(); }, [jobs]);
   return (
     <>
-      <section className="relative overflow-hidden bg-white">
+      <section className="hidden bg-white md:block">
+        <div className="relative mx-auto w-full max-w-[1672px] [container-type:inline-size]" style={{ aspectRatio: '1672 / 941' }}>
+          <img src={`${BASE}/hero-full.jpg`} alt="ALLIED-TEK" className="hero-img absolute inset-0 h-full w-full" />
+          <h1 className="reveal absolute whitespace-nowrap font-bold text-brand" style={{ '--d': '.5s', left: '4.8%', top: '27.5%', fontSize: '5.35cqw', lineHeight: 1.1, transform: 'skewX(-9deg)', transformOrigin: 'left bottom' } as React.CSSProperties}>ALLIED-TEK</h1>
+          <div className="slide-in absolute" style={{ '--d': '1.4s', left: '7.2%', top: '48.7%', width: '20.3%' } as React.CSSProperties}>
+            <Link to="/apply" className="flex w-full items-center justify-center gap-[1cqw] rounded-full bg-brand font-bold text-white shadow-lg transition hover:bg-red-800" >
+              <span className="flex items-center gap-[1cqw] py-[1.1cqw]" style={{ fontSize: '2.1cqw' }}>{t('สมัครงานกับเรา', 'Apply with us')} <ArrowRight style={{ width: '2.4cqw', height: '2.4cqw' }} /></span>
+            </Link>
+          </div>
+        </div>
+      </section>
+      <section className="relative overflow-hidden bg-white md:hidden">
         {COMPANY.heroImage ? <>
           <img src={`${BASE}/${COMPANY.heroImage}`} alt="" className="hero-img absolute inset-y-0 right-0 h-full w-full object-cover object-right md:w-[68%]" />
           <div className="absolute inset-0 bg-gradient-to-r from-white via-white/85 to-white/40 md:from-white md:via-white md:via-[46%] md:to-transparent" />

@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import QRCode from 'qrcode';
 import { useLoad, type Call } from './Admin';
-import { ErrorBox, Field, Grid, Section } from '../lib/ui';
+import { BASE, ErrorBox, Field, Grid, Section } from '../lib/ui';
 import type { Job } from '../lib/types';
 
-const link = (id: string) => `${location.origin}/apply?position=${id}`;
+const link = (id: string) => `${location.origin}${BASE}/apply?position=${id}`;
 const blank = { id: '', nameTH: '', nameEN: '', department: '', description: '', qualifications: '', vacancies: '1', openDate: '', closeDate: '', status: 'Draft', location: '', salary: '', showSalary: false } as Job;
 
 export default function Jobs({ call }: { call: Call }) {

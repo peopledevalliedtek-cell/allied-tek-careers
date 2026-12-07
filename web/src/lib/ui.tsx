@@ -2,14 +2,15 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 export type Lang = 'th' | 'en';
 export const LangCtx = createContext<{ lang: Lang; setLang: (l: Lang) => void }>({ lang: 'th', setLang: () => {} });
 export const useT = () => { const { lang } = useContext(LangCtx); return (th: string, en: string) => lang === 'th' ? th : en; };
-export const go = (to: string) => { history.pushState(null, '', to); dispatchEvent(new PopStateEvent('popstate')); window.scrollTo(0, 0); };
+export const BASE = import.meta.env.BASE_URL.replace(/\/$/, '');
+export const go = (to: string) => { history.pushState(null, '', BASE + to); dispatchEvent(new PopStateEvent('popstate')); window.scrollTo(0, 0); };
 export function useLocation() {
   const [, set] = useState(0);
   useEffect(() => { const f = () => set(n => n + 1); addEventListener('popstate', f); return () => removeEventListener('popstate', f); }, []);
-  return { path: location.pathname.replace(/\/+$/, '') || '/', query: new URLSearchParams(location.search) };
+  return { path: location.pathname.slice(BASE.length).replace(/\/+$/, '') || '/', query: new URLSearchParams(location.search) };
 }
 export const Link = ({ to, children, className }: { to: string; children: ReactNode; className?: string }) =>
-  <a href={to} className={className} onClick={e => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); go(to); }}>{children}</a>;
+  <a href={BASE + to} className={className} onClick={e => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); go(to); }}>{children}</a>;
 
 export type Opt = string | [string, string];
 type FieldProps = { label: string; value?: string; onChange: (v: string) => void; type?: string; options?: Opt[]; required?: boolean; span?: boolean; placeholder?: string; max?: number };

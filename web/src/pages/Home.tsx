@@ -2,10 +2,10 @@ import { useContext, useEffect, useState, type ReactNode } from 'react';
 import { ArrowRight, Briefcase, MapPin, Menu, X } from 'lucide-react';
 import { api } from '../lib/api';
 import { COMPANY } from '../config';
-import { LangCtx, Link, useT, ErrorBox } from '../lib/ui';
+import { BASE, LangCtx, Link, useT, ErrorBox } from '../lib/ui';
 import type { Job } from '../lib/types';
 
-export const Logo = () => <img src="/logo.png" alt="ALLIED-TEK" className="h-12 w-auto" />;
+export const Logo = () => <img src={`${BASE}/logo.png`} alt="ALLIED-TEK" className="h-12 w-auto" />;
 
 export function Layout({ children }: { children: ReactNode }) {
   const t = useT(); const { lang, setLang } = useContext(LangCtx); const [open, setOpen] = useState(false);
@@ -16,7 +16,7 @@ export function Layout({ children }: { children: ReactNode }) {
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2">
           <Link to="/"><Logo /></Link>
           <nav className={`${open ? 'flex' : 'hidden'} absolute inset-x-0 top-full flex-col gap-4 border-b border-gray-200 bg-white p-4 md:static md:flex md:flex-row md:border-0 md:p-0`} onClick={() => setOpen(false)}>
-            {nav.map(([to, l]) => <a key={to} href={to} className="font-medium hover:text-brand">{l}</a>)}
+            {nav.map(([to, l]) => <a key={to} href={BASE + to} className="font-medium hover:text-brand">{l}</a>)}
           </nav>
           <div className="flex items-center gap-2">
             {(['th', 'en'] as const).map(l => <button key={l} onClick={() => setLang(l)} className={`cursor-pointer px-1 font-semibold uppercase ${lang === l ? 'text-brand' : 'text-gray-400'}`}>{l}</button>)}

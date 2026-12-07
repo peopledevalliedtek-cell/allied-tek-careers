@@ -5,5 +5,5 @@ export const COMPANY = {
   // TODO: ฝ่ายบุคคลกรอกข้อมูลจริง ช่องที่เว้นว่างจะไม่แสดงบนเว็บ
   address: '', phone: '', email: '', line: '',
   retention: '', // เช่น '1 ปี'
-  heroImage: '', // วางไฟล์ใน public/ แล้วใส่ชื่อ เช่น 'building.jpg'
+  heroImage: 'hero.jpg', // ไฟล์ใน public/
 };

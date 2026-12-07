@@ -1,3 +1,4 @@
+import type React from 'react';
 import { useContext, useEffect, useState, type ReactNode } from 'react';
 import { ArrowRight, Briefcase, MapPin, Menu, X } from 'lucide-react';
 import { api } from '../lib/api';
@@ -54,12 +55,18 @@ export function Home() {
   return (
     <>
       <section className="relative overflow-hidden bg-white">
-        {COMPANY.heroImage && <img src={`${BASE}/${COMPANY.heroImage}`} alt="" className="absolute inset-y-0 right-0 h-full w-full object-cover opacity-30 md:w-3/5 md:opacity-100" />}
-        <div className="absolute -right-24 top-0 h-full w-72 -skew-x-[20deg] bg-gradient-to-b from-brand to-red-900 opacity-90 max-sm:opacity-15" />
-        <div className="fade relative mx-auto max-w-6xl px-4 py-16 sm:py-24">
-          <h1 className="text-3xl font-bold leading-snug sm:text-5xl">{t('ร่วมเป็นส่วนหนึ่งกับ', 'Build your career with')}<br /><span className="text-brand">ALLIED-TEK</span></h1>
-          <p className="mt-3 max-w-md text-lg">{t('สมัครงานออนไลน์ สะดวก รวดเร็ว ทุกที่ทุกเวลา', 'Apply online — quick and easy, anywhere, anytime')}</p>
-          <Link to="/apply" className="btn mt-6">{t('เริ่มกรอกใบสมัคร', 'Start application')} <ArrowRight size={18} /></Link>
+        {COMPANY.heroImage ? <>
+          <img src={`${BASE}/${COMPANY.heroImage}`} alt="" className="hero-img absolute inset-y-0 right-0 h-full w-full object-cover object-right md:w-[68%]" />
+          <div className="absolute inset-0 bg-gradient-to-r from-white via-white/85 to-white/40 md:from-white md:via-white md:via-[46%] md:to-transparent" />
+          <div className="absolute inset-x-0 bottom-0 h-1.5 bg-brand" />
+        </> : <div className="absolute -right-24 top-0 h-full w-72 -skew-x-[20deg] bg-gradient-to-b from-brand to-red-900 opacity-90 max-sm:opacity-15" />}
+        <div className="relative mx-auto max-w-6xl px-4 py-16 sm:py-28 md:min-h-[460px]">
+          <h1 className="text-3xl font-bold leading-snug sm:text-5xl">
+            <span className="reveal block" style={{ '--d': '.2s' } as React.CSSProperties}>{t('ร่วมเป็นส่วนหนึ่งกับ', 'Build your career with')}</span>
+            <span className="reveal block text-brand" style={{ '--d': '.7s' } as React.CSSProperties}>ALLIED-TEK</span>
+          </h1>
+          <p className="reveal mt-3 max-w-md text-lg" style={{ '--d': '1.3s' } as React.CSSProperties}>{t('สมัครงานออนไลน์ สะดวก รวดเร็ว ทุกที่ทุกเวลา', 'Apply online — quick and easy, anywhere, anytime')}</p>
+          <div className="slide-in mt-6 inline-block" style={{ '--d': '1.9s' } as React.CSSProperties}><Link to="/apply" className="btn">{t('เริ่มกรอกใบสมัคร', 'Start application')} <ArrowRight size={18} /></Link></div>
         </div>
       </section>
       <section id="jobs" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-10">

@@ -9,4 +9,8 @@ body{ background:#fff; color:var(--color-ink); font-family:var(--font-sans); }
   .label{ @apply text-sm font-medium; }
 }
 .fade{ animation:fade .35s ease both } @keyframes fade{ from{opacity:0;transform:translateY(8px)} }
-@media (prefers-reduced-motion:reduce){ *{animation:none!important;transition:none!important} }
+/* Hero: ภาพนิ่ง ข้อความค่อยๆ ปรากฏ ปุ่มเลื่อนเข้า */
+.reveal{ opacity:0; animation:reveal .9s ease-out var(--d,0s) forwards } @keyframes reveal{ to{opacity:1} }
+.slide-in{ opacity:0; animation:slide-in .8s cubic-bezier(.22,1,.36,1) var(--d,0s) forwards } @keyframes slide-in{ from{opacity:0;transform:translateX(-56px)} to{opacity:1;transform:none} }
+.hero-img{ opacity:0; animation:reveal 1.2s ease-out forwards }
+@media (prefers-reduced-motion:reduce){ *{animation:none!important;transition:none!important} .reveal,.slide-in,.hero-img{opacity:1!important;transform:none!important} }

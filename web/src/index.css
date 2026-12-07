@@ -1,0 +1,12 @@
+@import "tailwindcss";
+@theme { --color-brand:#C8102E; --color-ink:#333333; --color-soft:#F5F6F8; --font-sans:"Prompt",sans-serif; }
+body{ background:#fff; color:var(--color-ink); font-family:var(--font-sans); }
+@layer components{
+  .card{ @apply rounded-2xl bg-white shadow-[0_6px_24px_rgba(0,0,0,.07)] ring-1 ring-black/5; }
+  .btn{ @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full bg-brand px-6 py-2 font-medium text-white shadow-md transition hover:-translate-y-0.5 hover:shadow-lg disabled:cursor-wait disabled:opacity-50; }
+  .btn-o{ @apply inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-full border border-brand px-4 py-1.5 text-sm font-medium text-brand transition hover:bg-red-50 disabled:opacity-50; }
+  .input{ @apply mt-1 w-full min-w-0 rounded-lg border border-gray-300 bg-white px-3 py-2 text-base outline-none focus:border-brand focus:ring-2 focus:ring-red-100; }
+  .label{ @apply text-sm font-medium; }
+}
+.fade{ animation:fade .35s ease both } @keyframes fade{ from{opacity:0;transform:translateY(8px)} }
+@media (prefers-reduced-motion:reduce){ *{animation:none!important;transition:none!important} }

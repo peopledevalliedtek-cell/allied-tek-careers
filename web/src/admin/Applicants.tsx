@@ -5,7 +5,6 @@ import { api, blobToUpload, downloadBase64, saveBlob } from '../lib/api';
 import { ErrorBox, Field, Grid, Section } from '../lib/ui';
 import { EDU_LEVELS, emptyForm, DISEASES, type Dict, type Form } from '../lib/types';
 import { flatten } from '../pages/Apply';
-import { buildPdf } from '../lib/pdf';
 
 export const STATUSES = ['New Application', 'Under Review', 'Shortlisted', 'Interview Scheduled', 'Interviewed', 'Passed', 'Rejected', 'Hired'];
 type Row = { id: string; date: string; position: string; department: string; firstName: string; lastName: string; phone: string; email: string; status: string; positionId: string };
@@ -68,7 +67,7 @@ function Detail({ id, call, user, back }: { id: string; call: Call; user: User; 
     const names: string[] = await call('file', { id, kind: 'list' });
     const photo = await img(names.find(n => n.startsWith('photo.')) || 'photo.jpg'), signature = await img('signature.png');
     const h = interview(d, 'HR'), dp = interview(d, 'Department');
-    const out = await buildPdf(toForm(d), s.position, { photo, signature }, { hr: h, dept: dp, probation: d.probation });
+    const out = await (await import('../lib/pdf')).buildPdf(toForm(d), s.position, { photo, signature }, { hr: h, dept: dp, probation: d.probation });
     await call('saveFormPdf', { id, file: await blobToUpload(out.form) });
     saveBlob(out.form, `${id}.pdf`);
   }, 'สร้าง PDF ใหม่และบันทึกแล้ว');

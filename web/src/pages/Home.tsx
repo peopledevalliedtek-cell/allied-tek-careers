@@ -38,7 +38,12 @@ export function Layout({ children }: { children: ReactNode }) {
 
 export function useJobs() {
   const [jobs, setJobs] = useState<Job[] | null>(null); const [error, setError] = useState('');
-  useEffect(() => { api<Job[]>('listJobs').then(setJobs).catch(e => { setError(e.message); setJobs([]); }); }, []);
+  useEffect(() => {
+    // แสดงรายการที่เคยโหลดไว้ทันที (ถ้ามี) แล้วค่อยอัปเดตเมื่อเซิร์ฟเวอร์ตอบ
+    try { const c = sessionStorage.getItem('jobs'); if (c) setJobs(JSON.parse(c)); } catch { /* ignore */ }
+    api<Job[]>('listJobs').then(j => { setJobs(j); try { sessionStorage.setItem('jobs', JSON.stringify(j)); } catch { /* ignore */ } })
+      .catch(e => { setError(e.message); setJobs(p => p ?? []); });
+  }, []);
   return { jobs, error };
 }
 
@@ -49,7 +54,7 @@ export function Home() {
   return (
     <>
       <section className="relative overflow-hidden bg-white">
-        {COMPANY.heroImage && <img src={`/${COMPANY.heroImage}`} alt="" className="absolute inset-y-0 right-0 h-full w-full object-cover opacity-30 md:w-3/5 md:opacity-100" />}
+        {COMPANY.heroImage && <img src={`${BASE}/${COMPANY.heroImage}`} alt="" className="absolute inset-y-0 right-0 h-full w-full object-cover opacity-30 md:w-3/5 md:opacity-100" />}
         <div className="absolute -right-24 top-0 h-full w-72 -skew-x-[20deg] bg-gradient-to-b from-brand to-red-900 opacity-90 max-sm:opacity-15" />
         <div className="fade relative mx-auto max-w-6xl px-4 py-16 sm:py-24">
           <h1 className="text-3xl font-bold leading-snug sm:text-5xl">{t('ร่วมเป็นส่วนหนึ่งกับ', 'Build your career with')}<br /><span className="text-brand">ALLIED-TEK</span></h1>

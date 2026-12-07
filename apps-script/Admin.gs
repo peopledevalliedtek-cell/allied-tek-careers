@@ -11,8 +11,14 @@ function jobView_(j){
     qualifications:j.Qualifications,vacancies:j.Vacancies,openDate:j.OpenDate,closeDate:j.CloseDate,status:j.Status,location:j.Location,
     salary:j.SalaryRange,showSalary:j.ShowSalary==='TRUE'};
 }
+function jobsCacheKey_(){ return 'jobs:'+today_(); }
 function apiListJobs_(){
-  return readAll_('JobPositions').filter(isOpen_).map(function(j){ var v=jobView_(j); if(!v.showSalary) v.salary=''; return v; });
+  // แคช 5 นาที: หน้าแรกไม่ต้องอ่านชีตทุกครั้ง; ล้างแคชเมื่อ HR แก้/ลบตำแหน่ง
+  var cache=CacheService.getScriptCache(), hit=cache.get(jobsCacheKey_());
+  if(hit){ try{ return JSON.parse(hit); }catch(e){} }
+  var out=readAll_('JobPositions').filter(isOpen_).map(function(j){ var v=jobView_(j); if(!v.showSalary) v.salary=''; return v; });
+  try{ cache.put(jobsCacheKey_(),JSON.stringify(out),300); }catch(e){ /* ใหญ่เกินแคช: ข้าม */ }
+  return out;
 }
 function apiJobs_(){ return readAll_('JobPositions').map(jobView_); }
 function apiSaveJob_(d,user){
@@ -30,13 +36,14 @@ function apiSaveJob_(d,user){
     j.OpenDate=str_(d.openDate,10); j.CloseDate=str_(d.closeDate,10); j.Status=d.status; j.Location=str_(d.location,100);
     j.SalaryRange=str_(d.salary,100); j.ShowSalary=d.showSalary?'TRUE':'FALSE'; j.UpdatedAt=now_();
     if(isNew) insert_('JobPositions',[j]); else update_('JobPositions',j._row,j);
+    CacheService.getScriptCache().remove(jobsCacheKey_());
     log_(user.username,'SAVE_JOB',j.PositionID); return jobView_(j);
   });
 }
 function apiDeleteJob_(d,user){
   return withLock_(function(){
     if(find_('Applicants','PositionID',d.id).length) fail_('มีผู้สมัครในตำแหน่งนี้แล้ว ให้เปลี่ยนสถานะเป็น Closed แทน');
-    deleteWhere_('JobPositions','PositionID',d.id); log_(user.username,'DELETE_JOB',d.id); return true;
+    deleteWhere_('JobPositions','PositionID',d.id); CacheService.getScriptCache().remove(jobsCacheKey_()); log_(user.username,'DELETE_JOB',d.id); return true;
   });
 }
 function summary_(a){

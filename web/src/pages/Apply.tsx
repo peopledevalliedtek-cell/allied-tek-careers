@@ -1,7 +1,6 @@
 import { useContext, useEffect, useRef, useState } from 'react';
 import { Check, Plus, Trash2, User } from 'lucide-react';
 import { api, blobToUpload, saveBlob, type Upload } from '../lib/api';
-import { buildPdf } from '../lib/pdf';
 import { COMPANY } from '../config';
 import { ErrorBox, Field, Grid, LangCtx, Link, Section, useT, type Opt } from '../lib/ui';
 import { DISEASES, EDU_LEVELS, emptyForm, todayISO, type Dict, type Form } from '../lib/types';
@@ -83,7 +82,7 @@ export default function Apply({ initial }: { initial: string }) {
     setError('');
     try {
       setBusy(t('กำลังสร้าง PDF ใบสมัคร…', 'Creating your PDF…'));
-      const pdf = await buildPdf(f, job!.nameTH, { photo, signature });
+      const pdf = await (await import('../lib/pdf')).buildPdf(f, job!.nameTH, { photo, signature });
       setBusy(t('กำลังส่งข้อมูล กรุณาอย่าปิดหน้านี้…', 'Submitting — please keep this page open…'));
       const dataUrl = (u: string): Upload => ({ type: u.slice(5, u.indexOf(';')), data: u.split(',')[1] });
       const files = {

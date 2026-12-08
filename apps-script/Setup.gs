@@ -27,3 +27,21 @@ function createBook_(title,sheets,folder,propName){
   DriveApp.getFileById(ss.getId()).moveTo(folder);
   props_().setProperty(propName,ss.getId());
 }
+
+/**
+ * ลืมรหัสผ่านผู้ดูแลระบบ: ตั้ง Script Property ชื่อ NEW_ADMIN_PASSWORD แล้วรันฟังก์ชันนี้จาก editor
+ * ระบบจะตั้งรหัสใหม่ให้ผู้ใช้ admin (บังคับเปลี่ยนตอนเข้าครั้งถัดไป) ปลดล็อกการล็อกอิน และลบค่า property ทิ้ง
+ */
+function resetAdminPassword(){
+  var pw=prop_('NEW_ADMIN_PASSWORD'); checkNewPassword_(pw);
+  withLock_(function(){
+    var salt=Utilities.getUuid(), hash=hashPassword_(pw,salt), u=find_('Users','Username','admin')[0];
+    if(u){ u.Salt=salt; u.PasswordHash=hash; u.Active='TRUE'; u.Role='admin'; u.MustChange='TRUE'; update_('Users',u._row,u); }
+    else insert_('Users',[{Username:'admin',DisplayName:'Administrator',Role:'admin',Salt:salt,PasswordHash:hash,Active:'TRUE',MustChange:'TRUE'}]);
+    log_('system','RESET_ADMIN_PASSWORD','');
+  });
+  CacheService.getScriptCache().remove('fail:admin');
+  props_().deleteProperty('NEW_ADMIN_PASSWORD');
+}
+/** ปลดล็อกการล็อกอินของผู้ใช้ (กรณีกรอกผิดครบ 5 ครั้ง): ใส่ชื่อผู้ใช้ในตัวแปร name แล้วรัน */
+function unlockLogin(){ CacheService.getScriptCache().remove('fail:'+'admin'); }

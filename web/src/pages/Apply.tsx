@@ -4,7 +4,7 @@ import { api, blobToUpload, saveBlob, type Upload } from '../lib/api';
 import { COMPANY } from '../config';
 import { BASE, ErrorBox, Field, Grid, LangCtx, Link, Section, useT, type Opt } from '../lib/ui';
 import { DISEASES, EDU_LEVELS, emptyForm, todayISO, type Dict, type Form } from '../lib/types';
-import { useJobs } from './Home';
+import { useApplyJobs } from './Home';
 import Signature from './Signature';
 
 const validId = (id: string) => /^\d{13}$/.test(id) && (11 - [...id.slice(0, 12)].reduce((s, d, i) => s + +d * (13 - i), 0) % 11) % 10 === +id[12];
@@ -16,8 +16,8 @@ async function shrinkPhoto(file: File) {
   c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.85);
 }
 
-export default function Apply({ initial }: { initial: string }) {
-  const t = useT(); const { lang } = useContext(LangCtx); const { jobs, error: jobError } = useJobs();
+export default function Apply({ initial, k }: { initial: string; k: string }) {
+  const t = useT(); const { lang } = useContext(LangCtx); const { jobs, error: jobError } = useApplyJobs(initial, k);
   const [f, setF] = useState<Form>(() => emptyForm(initial));
   const [step, setStep] = useState(0);
   const [photo, setPhoto] = useState(''); const [signature, setSignature] = useState('');
@@ -92,7 +92,7 @@ export default function Apply({ initial }: { initial: string }) {
         resume: resume ? await blobToUpload(resume) : undefined,
         documents: await Promise.all(docs.map(blobToUpload)),
       };
-      const r = await api('submit', { requestId: requestId.current, form: f, consent: { ...consent, futureConsent: future }, files, website });
+      const r = await api('submit', { requestId: requestId.current, form: f, consent: { ...consent, futureConsent: future }, key: k, files, website });
       setDone({ ...r, pdf: pdf.form, annex: pdf.annex }); window.scrollTo(0, 0);
     } catch (e: any) { setError(e.message); } finally { setBusy(''); }
   }
@@ -112,6 +112,8 @@ export default function Apply({ initial }: { initial: string }) {
       </div>
     </div></div>
   );
+
+  if (jobs && !jobs.length) return <div className="mx-auto max-w-xl px-4 py-12"><div className="card space-y-3 p-8 text-center" data-testid="invalid-link"><p>{jobError || t('ใบสมัครเปิดให้เฉพาะผู้ที่ได้รับลิงก์จากฝ่ายบุคคล กรุณาติดต่อฝ่ายบุคคลเพื่อขอลิงก์', 'This application is open only to people who received a link from HR. Please contact HR for a link.')}</p><Link to="/" className="btn-o">{t('กลับหน้าแรก', 'Home')}</Link></div></div>;
 
   const steps = [t('ข้อมูลทั่วไป', 'General'), t('การศึกษา', 'Education'), t('ประสบการณ์', 'Experience'), t('ความสามารถ', 'Skills'), t('ตรวจสอบและส่ง', 'Review')];
 

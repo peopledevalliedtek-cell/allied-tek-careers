@@ -13,6 +13,7 @@ function jobView_(j){
 }
 function jobsCacheKey_(){ return 'jobs:'+today_(); }
 function apiListJobs_(){
+  if(inviteOnly_()) return [];
   // แคช 5 นาที: หน้าแรกไม่ต้องอ่านชีตทุกครั้ง; ล้างแคชเมื่อ HR แก้/ลบตำแหน่ง
   var cache=CacheService.getScriptCache(), hit=cache.get(jobsCacheKey_());
   if(hit){ try{ return JSON.parse(hit); }catch(e){} }
@@ -20,7 +21,7 @@ function apiListJobs_(){
   try{ cache.put(jobsCacheKey_(),JSON.stringify(out),300); }catch(e){ /* ใหญ่เกินแคช: ข้าม */ }
   return out;
 }
-function apiJobs_(){ return readAll_('JobPositions').map(jobView_); }
+function apiJobs_(){ return readAll_('JobPositions').map(function(j){ var v=jobView_(j); v.applyKey=applyKey_(j.PositionID); return v; }); }
 function apiSaveJob_(d,user){
   if(!str_(d.nameTH)) fail_('กรุณากรอกชื่อตำแหน่ง');
   if(['Open','Closed','Draft'].indexOf(d.status)<0) fail_('สถานะไม่ถูกต้อง');

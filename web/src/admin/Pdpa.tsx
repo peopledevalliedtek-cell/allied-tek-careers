@@ -87,6 +87,7 @@ function Settings({ call, canEdit }: { call: Call; canEdit: boolean }) {
   const F = (k: string) => ({ value: cur[k] || '', onChange: (v: string) => setS({ ...cur, [k]: v }) });
   return <div className="space-y-4"><ErrorBox msg={err} />
     {!canEdit && <p className="text-sm text-gray-600">เฉพาะผู้ดูแลระบบ (admin) แก้ไขการตั้งค่าได้</p>}
+    <Section title="การเปิดรับสมัคร"><label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={!canEdit} checked={cur.inviteOnly !== 'FALSE'} onChange={e => setS({ ...cur, inviteOnly: e.target.checked ? 'TRUE' : 'FALSE' })} />เปิดเฉพาะลิงก์เชิญจาก HR (ไม่แสดงตำแหน่งงานบนหน้าเว็บสาธารณะ ใบสมัครต้องใช้ลิงก์ที่มีรหัสจากเมนู “ตำแหน่งงาน”)</label></Section>
     <Section title="ข้อมูลบริษัทและช่องทางติดต่อ (แสดงในหน้า Privacy Notice)"><Grid>{SF.map(([k, l]) => <Field key={k} label={l} {...F(k)} />)}</Grid></Section>
     <Section title="ระยะเวลาเก็บรักษา — ให้บริษัทและผู้รับผิดชอบด้านกฎหมายเป็นผู้กำหนด (เว้นว่าง = ยังไม่คำนวณวันครบกำหนด)"><Grid>{RF.map(([k, l]) => <Field key={k} label={l} {...F(k)} />)}</Grid></Section>
     {canEdit && <button className="btn" onClick={() => call('savePdpaSettings', cur).then(() => { setErr(''); setMsg('บันทึกแล้ว'); }).catch(e => { setMsg(''); setErr(e.message); })}>บันทึกการตั้งค่า</button>} <span role="status">{msg}</span></div>;

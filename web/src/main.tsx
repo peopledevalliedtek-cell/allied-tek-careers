@@ -15,7 +15,7 @@ function App() {
   const { path, query } = useLocation();
   return (
     <LangCtx.Provider value={{ lang, setLang }}>
-      {path === '/admin' ? <Suspense fallback={<p className="p-8 text-center text-gray-500">Loading…</p>}><Admin /></Suspense> : <Layout>{path === '/apply' ? <Apply key={query.get('position') || ''} initial={query.get('position') || ''} /> : path === '/privacy' ? <Privacy /> : <Home />}</Layout>}
+      {path === '/admin' ? <Suspense fallback={<p className="p-8 text-center text-gray-500">Loading…</p>}><Admin /></Suspense> : <Layout>{path === '/apply' ? <Apply key={(query.get('position') || '') + (query.get('k') || '')} initial={query.get('position') || ''} k={query.get('k') || ''} /> : path === '/privacy' ? <Privacy /> : <Home />}</Layout>}
     </LangCtx.Provider>
   );
 }

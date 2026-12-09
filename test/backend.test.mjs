@@ -18,6 +18,7 @@ test('ต้องเปลี่ยนรหัสผ่านครั้ง�
   no(call('constructor', {}, t)); no(call('toString', {}));
 });
 test('ตำแหน่งงาน: เฉพาะ Open แสดงต่อสาธารณะ และซ่อนเงินเดือน', () => {
+  ok(call('savePdpaSettings', { inviteOnly: 'FALSE' }, admin));
   job = ok(call('saveJob', { nameTH: 'ช่างเทคนิค', department: 'ผลิต', status: 'Open', salary: '15000', showSalary: false }, admin));
   ok(call('saveJob', { nameTH: 'ร่าง', department: 'x', status: 'Draft' }, admin));
   const list = ok(call('listJobs'));
@@ -113,4 +114,15 @@ test('PDPA: settings/retention ไม่กำหนดเองเมื่อ�
   const rows = ok(call('pdpaRecords', {}, admin)); assert.ok(rows.every(r => r.expiry === '' || /^\d{4}-\d\d-\d\d$/.test(r.expiry)));
   const logs = ok(call('logs', {}, admin)).map(l => l.Action);
   assert.ok(logs.includes('PUBLISH_NOTICE') && logs.includes('SAVE_SETTING:dpoEmail') && logs.includes('CONSENT_WITHDRAWN'));
+});
+
+test('ลิงก์เชิญ: เปิดโดยค่าเริ่มต้น ซ่อนตำแหน่งสาธารณะ ต้องมีรหัสถึงจะดู/สมัครได้', () => {
+  ok(call('savePdpaSettings', { inviteOnly: 'TRUE' }, admin));
+  assert.deepEqual(ok(call('listJobs')), []);
+  const key = ok(call('jobs', {}, admin)).find(j => j.id === job.id).applyKey; assert.match(key, /^[0-9a-f]{16}$/);
+  no(call('getJob', { id: job.id }), /ลิงก์/); no(call('getJob', { id: job.id, key: 'wrong' }), /ลิงก์/);
+  assert.equal(ok(call('getJob', { id: job.id, key })).id, job.id);
+  no(call('submit', payload()), /ลิงก์/); no(call('submit', payload({ key: 'x' })), /ลิงก์/);
+  assert.match(ok(call('submit', payload({ key }))).applicantId, /^ATK-/);
+  ok(call('savePdpaSettings', { inviteOnly: 'FALSE' }, admin)); assert.equal(ok(call('listJobs')).length, 1);
 });

@@ -49,6 +49,14 @@ export function useJobs() {
   return { jobs, error };
 }
 
+/** หน้าสมัคร: ถ้ามีรหัส k ใช้ลิงก์เชิญโหลดเฉพาะตำแหน่งนั้น ไม่เช่นนั้นโหลดรายการสาธารณะ (ว่างเมื่อเปิดโหมดลิงก์เชิญ) */
+export function useApplyJobs(id: string, k: string) {
+  const [jobs, setJobs] = useState<Job[] | null>(null); const [error, setError] = useState('');
+  useEffect(() => {
+    (k ? api<Job>('getJob', { id, key: k }).then(j => [j]) : api<Job[]>('listJobs')).then(setJobs).catch(e => { setError(e.message); setJobs([]); });
+  }, [id, k]);
+  return { jobs, error };
+}
 export function Home() {
   const t = useT(); const { lang } = useContext(LangCtx); const { jobs, error } = useJobs(); const [sel, setSel] = useState<Job | null>(null);
   const jobName = (j: Job) => lang === 'en' && j.nameEN ? j.nameEN : j.nameTH;
@@ -96,7 +104,7 @@ export function Home() {
         <h2 data-rv className="mb-5 text-2xl font-bold">{t('ตำแหน่งงานที่เปิดรับสมัคร', 'Open positions')}</h2>
         <ErrorBox msg={error} />
         {!jobs && <p className="animate-pulse">{t('กำลังโหลด…', 'Loading…')}</p>}
-        {jobs && !jobs.length && !error && <p>{t('ขณะนี้ยังไม่มีตำแหน่งที่เปิดรับ', 'No open positions at the moment')}</p>}
+        {jobs && !jobs.length && !error && <p>{t('การรับสมัครเปิดผ่านลิงก์ที่ได้รับจากฝ่ายบุคคลเท่านั้น หากต้องการสมัคร กรุณาติดต่อฝ่ายบุคคล', 'Applications are open by invitation link from HR only. Please contact HR to apply.')}</p>}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {jobs?.map((j, i) => (
             <article key={j.id} data-rv style={{ '--d': `${Math.min(i, 5) * 0.09}s` } as React.CSSProperties} className="card flex flex-col gap-3 p-5 transition hover:-translate-y-1 hover:shadow-xl">

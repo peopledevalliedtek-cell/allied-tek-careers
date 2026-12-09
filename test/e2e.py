@@ -25,10 +25,13 @@ with sync_playwright() as pw:
     hr.get_by_role('button',name='ตำแหน่งงาน').click(); hr.get_by_role('button',name='+ เพิ่มตำแหน่งงาน').click()
     hr.get_by_label('ชื่อตำแหน่ง (ไทย)').fill('วิศวกรฝ่ายผลิต'); hr.get_by_label('แผนก').fill('ผลิต'); hr.get_by_label('สถานะ').select_option('Open'); hr.get_by_label('รายละเอียดงาน').fill('ดูแลกระบวนการผลิต')
     hr.get_by_role('button',name='บันทึก').click(); hr.get_by_role('button',name='QR Code').click(); expect(hr.get_by_alt_text('QR AT001')).to_be_visible()
+    link=hr.locator('p.break-all').first.inner_text(); assert 'k=' in link; KEY=link.split('k=')[1].strip()
     # ผู้สมัครบนมือถือ
     m=br.new_page(viewport={'width':390,'height':844},has_touch=True); watch(m)
-    m.goto(B+'/'); m.get_by_role('button',name='ดูรายละเอียด').wait_for(); m.screenshot(path='out/m-home.png')
-    m.goto(B+'/apply?position=AT001'); expect(m.get_by_label('ตำแหน่งที่ต้องการสมัคร')).to_have_value('AT001')
+    m.goto(B+'/'); m.get_by_text('ลิงก์ที่ได้รับจากฝ่ายบุคคลเท่านั้น').wait_for(); m.screenshot(path='out/m-home.png')
+    m.goto(B+'/apply?position=AT001'); expect(m.get_by_test_id('invalid-link')).to_be_visible()
+    m.goto(B+'/apply?position=AT001&k=wrongwrongwrong1'); expect(m.get_by_test_id('invalid-link')).to_be_visible()
+    m.goto(B+'/apply?position=AT001&k='+KEY); expect(m.get_by_label('ตำแหน่งที่ต้องการสมัคร')).to_have_value('AT001')
     nxt=lambda: m.get_by_role('button',name='ถัดไป').click()
     nxt(); expect(m.locator('form')).to_contain_text('ข้อมูลการสมัคร')  # ฟอร์มว่างต้องไม่ผ่าน
     m.evaluate(FILL); m.get_by_label('ตำแหน่งที่ต้องการสมัคร').select_option('AT001'); m.get_by_test_id('photo').set_input_files('out/photo.jpg'); m.wait_for_timeout(300)

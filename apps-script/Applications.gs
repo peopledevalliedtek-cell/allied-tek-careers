@@ -21,6 +21,7 @@ function apiSubmit_(d){
   if(!c.privacyAck) fail_('กรุณารับทราบประกาศความเป็นส่วนตัว');
   var job=find_('JobPositions','PositionID',str_(f.positionId,20))[0];
   if(!job||!isOpen_(job)) fail_('ตำแหน่งงานนี้ปิดรับสมัครแล้ว');
+  if(inviteOnly_() && str_(d.key,40)!==applyKey_(job.PositionID)) fail_('ลิงก์สมัครงานไม่ถูกต้อง กรุณาขอลิงก์จากฝ่ายบุคคล');
   var blobs=[checkFile_(files.photo,'photo','photo'), checkFile_(files.signature,'signature','signature')];
   var resume=files.resume?checkFile_(files.resume,'resume','resume'):null; if(resume) blobs.push(resume);
   list_(files.documents,3).forEach(function(x,i){ blobs.push(checkFile_(x,'document','document'+(i+1))); });

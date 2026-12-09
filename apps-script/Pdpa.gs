@@ -1,7 +1,16 @@
 /** ===== PDPA: Privacy Notice, Consent Ledger, Settings, Dashboard ===== */
 var SETTING_KEYS_ = ['companyTH','companyEN','address','phone','email','hrEmail','dpoEmail','dsrChannel','deletionApprover',
-  'retentionRejectedMonths','retentionWithdrawnMonths','retentionHiredMonths','retentionFutureConsentMonths'];
+  'retentionRejectedMonths','retentionWithdrawnMonths','retentionHiredMonths','retentionFutureConsentMonths','inviteOnly'];
 var PUBLIC_SETTING_KEYS_ = ['companyTH','companyEN','address','phone','email','dpoEmail','dsrChannel'];
+/** โหมดลิงก์เชิญ: ค่าเริ่มต้นเปิด (ไม่แสดงตำแหน่งสาธารณะ ต้องมีลิงก์ที่มีรหัสจาก HR) */
+function inviteOnly_(){ return settings_().inviteOnly!=='FALSE'; }
+/** รหัสต่อท้ายลิงก์ของแต่ละตำแหน่ง: HMAC จากรหัสตำแหน่งกับ PEPPER เดาไม่ได้และไม่ต้องเก็บเพิ่ม */
+function applyKey_(posId){ return hex_(Utilities.computeHmacSha256Signature('apply:'+posId,prop_('PEPPER'))).slice(0,16); }
+function apiGetJob_(d){
+  var j=find_('JobPositions','PositionID',str_(d.id,20))[0];
+  if(!j||!isOpen_(j)||(inviteOnly_()&&str_(d.key,40)!==applyKey_(j.PositionID))) fail_('ลิงก์สมัครงานไม่ถูกต้องหรือปิดรับสมัครแล้ว / Invalid or closed application link');
+  var v=jobView_(j); if(!v.showSalary) v.salary=''; return v;
+}
 function settings_(){ var o={}; SETTING_KEYS_.forEach(function(k){o[k]='';}); readAll_('PdpaSettings').forEach(function(r){ if(o.hasOwnProperty(r.Key)) o[r.Key]=r.Value; }); return o; }
 function noticeView_(n,withMeta){
   var v={version:n.Version,status:n.Status,effectiveDate:n.EffectiveDate,titleTH:n.TitleTH,bodyTH:n.BodyTH,titleEN:n.TitleEN,bodyEN:n.BodyEN};
@@ -102,7 +111,7 @@ function apiPdpaDashboard_(d,user){
     dsrPending:0, // เฟส 2
     nearExpiry:rows.filter(function(r){return r.expiry && r.expiry>t && r.expiry<=in30;}).length,
     expired:rows.filter(function(r){return r.expiry && r.expiry<=t;}).length,
-    deleted:deleted, retentionConfigured:SETTING_KEYS_.slice(-4).some(function(k){return !!settings_()[k];}),
+    deleted:deleted, retentionConfigured:['retentionRejectedMonths','retentionWithdrawnMonths','retentionHiredMonths','retentionFutureConsentMonths'].some(function(k){return !!settings_()[k];}),
     activeNotice:noticeForPublic_().version,
     recent:rows.slice(-8).reverse()};
 }

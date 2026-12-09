@@ -3,9 +3,10 @@ import QRCode from 'qrcode';
 import { useLoad, type Call } from './Admin';
 import { BASE, ErrorBox, Field, Grid, Section } from '../lib/ui';
 import type { Job } from '../lib/types';
+import { CompanyField } from './Companies';
 
 const link = (id: string, k: string) => `${location.origin}${BASE}/apply?position=${id}&k=${k}`;
-const blank = { id: '', nameTH: '', nameEN: '', department: '', description: '', qualifications: '', vacancies: '1', openDate: '', closeDate: '', status: 'Draft', location: '', salary: '', showSalary: false } as Job;
+const blank = { id: '', nameTH: '', nameEN: '', department: '', description: '', qualifications: '', vacancies: '1', openDate: '', closeDate: '', status: 'Draft', location: '', salary: '', showSalary: false, company: '' } as Job;
 
 export default function Jobs({ call }: { call: Call }) {
   const { value, error, reload } = useLoad<Job[]>(call, 'jobs');
@@ -17,6 +18,7 @@ export default function Jobs({ call }: { call: Call }) {
     <ErrorBox msg={error || err} />
     <button className="btn" onClick={() => setEdit({ ...blank })}>+ เพิ่มตำแหน่งงาน</button>
     {edit && <Section title={edit.id ? `แก้ไข ${edit.id}` : 'ตำแหน่งใหม่'}><form onSubmit={e => { e.preventDefault(); act(call('saveJob', edit)); }}><Grid>
+      <CompanyField value={edit.company || ''} onChange={v => setEdit(e => ({ ...e!, company: v }))} call={call} />
       <Field label="ชื่อตำแหน่ง (ไทย)" required {...F('nameTH')} /><Field label="ชื่อตำแหน่ง (อังกฤษ)" {...F('nameEN')} /><Field label="แผนก" required {...F('department')} />
       <Field label="สถานที่ทำงาน" {...F('location')} /><Field label="จำนวนอัตรา" type="number" {...F('vacancies')} /><Field label="สถานะ" options={['Open', 'Closed', 'Draft']} required {...F('status')} />
       <Field label="วันเปิดรับ" type="date" {...F('openDate')} /><Field label="วันปิดรับ" type="date" {...F('closeDate')} /><Field label="เงินเดือน / ช่วงเงินเดือน" {...F('salary')} />
@@ -25,7 +27,7 @@ export default function Jobs({ call }: { call: Call }) {
     </Grid><div className="mt-3 flex gap-2"><button className="btn">บันทึก</button><button type="button" className="btn-o" onClick={() => setEdit(null)}>ยกเลิก</button></div></form></Section>}
     <div className="grid gap-3 md:grid-cols-2">{value?.map(j => <div key={j.id} className="card space-y-2 p-4">
       <p className="font-semibold">{j.id} · {j.nameTH} <span className={`rounded-full px-2 py-0.5 text-xs ${j.status === 'Open' ? 'bg-green-100 text-green-800' : 'bg-gray-200'}`}>{j.status}</span></p>
-      <p className="text-sm text-gray-500">{j.department} · {j.vacancies} อัตรา · {j.openDate || '—'} ถึง {j.closeDate || '—'}</p>
+      <p className="text-sm text-gray-500">{j.companyName && <b>{j.companyName} · </b>}{j.department} · {j.vacancies} อัตรา · {j.openDate || '—'} ถึง {j.closeDate || '—'}</p>
       <p className="break-all text-xs">{link(j.id, j.applyKey || '')}</p>
       <div className="flex flex-wrap gap-2">
         <button className="btn-o" onClick={() => setEdit(j)}>แก้ไข</button>

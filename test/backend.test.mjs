@@ -126,3 +126,20 @@ test('ลิงก์เชิญ: เปิดโดยค่าเริ่ม
   assert.match(ok(call('submit', payload({ key }))).applicantId, /^ATK-/);
   ok(call('savePdpaSettings', { inviteOnly: 'FALSE' }, admin)); assert.equal(ok(call('listJobs')).length, 1);
 });
+
+test('สังกัดบริษัท: ตั้งชื่อ, กำหนดให้ตำแหน่ง, กรอง dashboard/ผู้สมัคร, ปฏิเสธรหัสที่ไม่มี', () => {
+  ok(call('savePdpaSettings', { company1: 'บริษัท ก', company2: 'บริษัท ข', company3: 'บริษัท ค' }, admin));
+  const j2 = ok(call('saveJob', { nameTH: 'พนักงานบัญชี', department: 'บัญชี', status: 'Open', company: 'C2' }, admin));
+  no(call('saveJob', { nameTH: 'x', department: 'y', status: 'Open', company: 'C9' }, admin), /สังกัด/);
+  assert.equal(ok(call('saveJob', { ...job, company: 'C1' }, admin)).companyName, 'บริษัท ก');
+  assert.equal(j2.companyName, 'บริษัท ข');
+  const key2 = ok(call('jobs', {}, admin)).find(x => x.id === j2.id).applyKey;
+  const a2 = ok(call('submit', { ...payload({ key: key2 }), form: { ...payload().form, positionId: j2.id } })).applicantId;
+  const all = ok(call('applicants', {}, admin));
+  assert.equal(all.find(r => r.id === a2).companyName, 'บริษัท ข'); const key1 = ok(call('jobs', {}, admin)).find(x => x.id === job.id).applyKey; const a1 = ok(call('submit', payload({ key: key1 }))).applicantId;
+  assert.equal(ok(call('applicants', {}, admin)).find(r => r.id === a1).companyName, 'บริษัท ก');
+  assert.equal(ok(call('dashboard', { company: 'C2' }, admin)).total, 1); assert.ok(ok(call('dashboard', { company: 'C1' }, admin)).total >= 2);
+  assert.ok(ok(call('dashboard', {}, admin)).total > 1);
+  assert.equal(ok(call('dashboard', {}, admin)).companyBreakdown['บริษัท ข'], 1);
+  assert.equal(ok(call('pdpaRecords', { q: a2 }, admin))[0].companyName, 'บริษัท ข');
+});

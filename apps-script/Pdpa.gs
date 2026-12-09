@@ -1,6 +1,6 @@
 /** ===== PDPA: Privacy Notice, Consent Ledger, Settings, Dashboard ===== */
 var SETTING_KEYS_ = ['companyTH','companyEN','address','phone','email','hrEmail','dpoEmail','dsrChannel','deletionApprover',
-  'retentionRejectedMonths','retentionWithdrawnMonths','retentionHiredMonths','retentionFutureConsentMonths','inviteOnly'];
+  'retentionRejectedMonths','retentionWithdrawnMonths','retentionHiredMonths','retentionFutureConsentMonths','inviteOnly','company1','company2','company3'];
 var PUBLIC_SETTING_KEYS_ = ['companyTH','companyEN','address','phone','email','dpoEmail','dsrChannel'];
 /** โหมดลิงก์เชิญ: ค่าเริ่มต้นเปิด (ไม่แสดงตำแหน่งสาธารณะ ต้องมีลิงก์ที่มีรหัสจาก HR) */
 function inviteOnly_(){ return settings_().inviteOnly!=='FALSE'; }
@@ -11,6 +11,11 @@ function apiGetJob_(d){
   if(!j||!isOpen_(j)||(inviteOnly_()&&str_(d.key,40)!==applyKey_(j.PositionID))) fail_('ลิงก์สมัครงานไม่ถูกต้องหรือปิดรับสมัครแล้ว / Invalid or closed application link');
   var v=jobView_(j); if(!v.showSalary) v.salary=''; return v;
 }
+/** สังกัด: C1-C3 ชื่อกำหนดใน PdpaSettings (company1-3) */
+var COMPANY_CODES_=['C1','C2','C3'];
+function companyNames_(){ var s=settings_(); return {C1:s.company1,C2:s.company2,C3:s.company3}; }
+/** แผนที่ รหัสตำแหน่ง -> รหัสบริษัท สำหรับผู้สมัครทั้งหมด */
+function companyMap_(){ var m={}; readAll_('JobPositions').forEach(function(j){ m[j.PositionID]=j.Company||''; }); return m; }
 function settings_(){ var o={}; SETTING_KEYS_.forEach(function(k){o[k]='';}); readAll_('PdpaSettings').forEach(function(r){ if(o.hasOwnProperty(r.Key)) o[r.Key]=r.Value; }); return o; }
 function noticeView_(n,withMeta){
   var v={version:n.Version,status:n.Status,effectiveDate:n.EffectiveDate,titleTH:n.TitleTH,bodyTH:n.BodyTH,titleEN:n.TitleEN,bodyEN:n.BodyEN};
@@ -87,9 +92,10 @@ function expiry_(a,cons,s){
 function pdpaRows_(){
   var s=settings_(), acks={}, cons=consentState_(readAll_('ConsentLedger'));
   readAll_('PrivacyAcks').forEach(function(r){acks[r.ApplicantID]=r;});
+  var cm=companyMap_(), nm=companyNames_();
   return readAll_('Applicants').map(function(a){
     var k=acks[a.ApplicantID], c=cons[a.ApplicantID];
-    return {id:a.ApplicantID,name:a.FirstName+' '+a.LastName,position:a.PositionName,status:a.ApplicationStatus,
+    return {companyName:nm[cm[a.PositionID]]||'',id:a.ApplicantID,name:a.FirstName+' '+a.LastName,position:a.PositionName,status:a.ApplicationStatus,
       noticeVersion:k?k.NoticeVersion:'',ackStatus:k?'Acknowledged':'Not recorded',ackAt:k?k.AckAt:'',
       consentStatus:c?(c.Action==='GIVEN'?'Given':'Withdrawn'):'Not given',consentAt:c&&c.Action==='GIVEN'?c.At:'',withdrawnAt:c&&c.Action==='WITHDRAWN'?c.At:'',
       expiry:expiry_(a,c,s)};

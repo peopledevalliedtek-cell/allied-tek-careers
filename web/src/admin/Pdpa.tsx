@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useLoad, type Call } from './Admin';
 import { ErrorBox, Field, Grid, Section } from '../lib/ui';
 
-type Row = { id: string; name: string; position: string; status: string; noticeVersion: string; ackStatus: string; ackAt: string; consentStatus: string; consentAt: string; withdrawnAt: string; expiry: string };
+type Row = { companyName?: string; id: string; name: string; position: string; status: string; noticeVersion: string; ackStatus: string; ackAt: string; consentStatus: string; consentAt: string; withdrawnAt: string; expiry: string };
 type Dash = { total: number; acknowledged: number; consentGiven: number; consentNotGiven: number; dsrPending: number; nearExpiry: number; expired: number; deleted: number; retentionConfigured: boolean; activeNotice: string; recent: Row[] };
 type N = { version: string; status: string; effectiveDate: string; titleTH: string; bodyTH: string; titleEN: string; bodyEN: string; createdBy: string; updatedAt: string };
 
@@ -31,10 +31,10 @@ function PDash({ call }: { call: Call }) {
   </div>;
 }
 function RecTable({ rows, title, onPick }: { rows: Row[]; title: string; onPick?: (r: Row) => void }) {
-  return <div className="card overflow-x-auto p-3"><h3 className="p-2 font-semibold">{title}</h3><table className="w-full text-sm"><thead><tr className="text-left">{['เลขที่', 'ชื่อ', 'ตำแหน่ง', 'ประกาศ', 'รับทราบ', 'ยินยอมเพิ่มเติม', 'ครบกำหนดเก็บ'].map(h => <th key={h} className="p-2">{h}</th>)}</tr></thead>
-    <tbody>{rows.map(r => <tr key={r.id} className={`border-t ${onPick ? 'cursor-pointer hover:bg-soft' : ''}`} onClick={() => onPick?.(r)}><td className="p-2">{r.id}</td><td className="p-2">{r.name}</td><td className="p-2">{r.position}</td><td className="p-2">{r.noticeVersion || '—'}</td>
+  return <div className="card overflow-x-auto p-3"><h3 className="p-2 font-semibold">{title}</h3><table className="w-full text-sm"><thead><tr className="text-left">{['เลขที่', 'ชื่อ', 'สังกัด', 'ตำแหน่ง', 'ประกาศ', 'รับทราบ', 'ยินยอมเพิ่มเติม', 'ครบกำหนดเก็บ'].map(h => <th key={h} className="p-2">{h}</th>)}</tr></thead>
+    <tbody>{rows.map(r => <tr key={r.id} className={`border-t ${onPick ? 'cursor-pointer hover:bg-soft' : ''}`} onClick={() => onPick?.(r)}><td className="p-2">{r.id}</td><td className="p-2">{r.name}</td><td className="p-2">{r.companyName || '—'}</td><td className="p-2">{r.position}</td><td className="p-2">{r.noticeVersion || '—'}</td>
       <td className="p-2">{r.ackStatus === 'Acknowledged' ? `รับทราบ ${r.ackAt.slice(0, 10)}` : 'ไม่มีบันทึก'}</td><td className="p-2">{r.consentStatus}{r.consentAt && ` (${r.consentAt.slice(0, 10)})`}{r.withdrawnAt && ` (ถอน ${r.withdrawnAt.slice(0, 10)})`}</td><td className="p-2">{r.expiry || '—'}</td></tr>)}
-      {!rows.length && <tr><td className="p-3 text-gray-500" colSpan={7}>ไม่พบข้อมูล</td></tr>}</tbody></table></div>;
+      {!rows.length && <tr><td className="p-3 text-gray-500" colSpan={8}>ไม่พบข้อมูล</td></tr>}</tbody></table></div>;
 }
 function Records({ call }: { call: Call }) {
   const [q, setQ] = useState(''); const [applied, setApplied] = useState('');
@@ -78,6 +78,7 @@ function Notices({ call }: { call: Call }) {
       <Field label="Title (EN)" {...F('titleEN')} /><Field label="Body (EN)" type="textarea" max={30000} {...F('bodyEN')} />
       <button className="btn mt-3" onClick={() => run(call('saveNotice', n), 'บันทึกฉบับร่างแล้ว')}>บันทึกเป็นฉบับร่าง</button> <span role="status">{msg}</span></Section></div>;
 }
+const CF: [string, string][] = [['company1', 'สังกัดที่ 1 (ชื่อบริษัท)'], ['company2', 'สังกัดที่ 2 (ชื่อบริษัท)'], ['company3', 'สังกัดที่ 3 (ชื่อบริษัท)']];
 const SF: [string, string][] = [['companyTH', 'ชื่อบริษัท (ไทย)'], ['companyEN', 'Company name (EN)'], ['address', 'ที่อยู่บริษัท'], ['phone', 'โทรศัพท์'], ['email', 'อีเมลติดต่อ'], ['hrEmail', 'อีเมลฝ่าย HR'], ['dpoEmail', 'อีเมล DPO / ผู้รับผิดชอบ'], ['dsrChannel', 'ช่องทางรับคำร้องใช้สิทธิ'], ['deletionApprover', 'ผู้มีอำนาจอนุมัติการลบข้อมูล']];
 const RF: [string, string][] = [['retentionRejectedMonths', 'ผู้สมัครที่ไม่ผ่านการคัดเลือก (เดือน)'], ['retentionWithdrawnMonths', 'ผู้สมัครที่ถอนใบสมัคร (เดือน)'], ['retentionHiredMonths', 'ผู้สมัครที่ผ่านการคัดเลือก/รับเข้าทำงาน (เดือน)'], ['retentionFutureConsentMonths', 'ผู้ที่ยินยอมให้เก็บไว้พิจารณาในอนาคต (เดือน)']];
 function Settings({ call, canEdit }: { call: Call; canEdit: boolean }) {
@@ -87,6 +88,7 @@ function Settings({ call, canEdit }: { call: Call; canEdit: boolean }) {
   const F = (k: string) => ({ value: cur[k] || '', onChange: (v: string) => setS({ ...cur, [k]: v }) });
   return <div className="space-y-4"><ErrorBox msg={err} />
     {!canEdit && <p className="text-sm text-gray-600">เฉพาะผู้ดูแลระบบ (admin) แก้ไขการตั้งค่าได้</p>}
+    <Section title="สังกัดบริษัท (ใช้แยกตำแหน่งงานและผู้สมัคร ตั้งชื่อก่อนจึงจะเลือกสังกัดในตำแหน่งงานได้)"><Grid>{CF.map(([k, l]) => <Field key={k} label={l} {...F(k)} />)}</Grid></Section>
     <Section title="การเปิดรับสมัคร"><label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={!canEdit} checked={cur.inviteOnly !== 'FALSE'} onChange={e => setS({ ...cur, inviteOnly: e.target.checked ? 'TRUE' : 'FALSE' })} />เปิดเฉพาะลิงก์เชิญจาก HR (ไม่แสดงตำแหน่งงานบนหน้าเว็บสาธารณะ ใบสมัครต้องใช้ลิงก์ที่มีรหัสจากเมนู “ตำแหน่งงาน”)</label></Section>
     <Section title="ข้อมูลบริษัทและช่องทางติดต่อ (แสดงในหน้า Privacy Notice)"><Grid>{SF.map(([k, l]) => <Field key={k} label={l} {...F(k)} />)}</Grid></Section>
     <Section title="ระยะเวลาเก็บรักษา — ให้บริษัทและผู้รับผิดชอบด้านกฎหมายเป็นผู้กำหนด (เว้นว่าง = ยังไม่คำนวณวันครบกำหนด)"><Grid>{RF.map(([k, l]) => <Field key={k} label={l} {...F(k)} />)}</Grid></Section>

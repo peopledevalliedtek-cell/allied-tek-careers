@@ -109,7 +109,7 @@ export function Home() {
           {jobs?.map((j, i) => (
             <article key={j.id} data-rv style={{ '--d': `${Math.min(i, 5) * 0.09}s` } as React.CSSProperties} className="card flex flex-col gap-3 p-5 transition hover:-translate-y-1 hover:shadow-xl">
               <div className="flex gap-3"><span className="h-fit rounded-xl bg-soft p-3 text-brand"><Briefcase /></span>
-                <div><h3 className="font-semibold">{jobName(j)}</h3><p className="flex flex-wrap items-center gap-1 text-sm text-gray-500">{j.department}{j.location && <><MapPin size={14} />{j.location}</>}</p></div></div>
+                <div><h3 className="font-semibold">{jobName(j)}</h3>{j.companyName && <p className="text-xs font-medium text-brand">{j.companyName}</p>}<p className="flex flex-wrap items-center gap-1 text-sm text-gray-500">{j.department}{j.location && <><MapPin size={14} />{j.location}</>}</p></div></div>
               <button className="btn-o mt-auto" onClick={() => setSel(j)}>{t('ดูรายละเอียด', 'View details')} <ArrowRight size={16} /></button>
             </article>
           ))}

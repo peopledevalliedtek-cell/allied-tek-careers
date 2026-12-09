@@ -10,7 +10,7 @@ var MAIN_SHEETS = {
   Skills: ['ApplicantID','LanguageSkills','ComputerSkills','DrivingSkills','OtherSkills'],
   Family: ['ApplicantID','FamilyInformation'],
   Additional: ['ApplicantID','AdditionalInformation'],
-  JobPositions: ['PositionID','PositionNameTH','PositionNameEN','Department','JobDescription','Qualifications','Vacancies','OpenDate','CloseDate','Status','Location','SalaryRange','ShowSalary','CreatedAt','UpdatedAt'],
+  JobPositions: ['PositionID','PositionNameTH','PositionNameEN','Department','JobDescription','Qualifications','Vacancies','OpenDate','CloseDate','Status','Location','SalaryRange','ShowSalary','CreatedAt','UpdatedAt','Company'],
   Interview: ['ApplicantID','InterviewType','Interviewer','InterviewDate','InterviewComments','CompetencyAssessment','Result','UpdatedBy','UpdatedAt'],
   Probation: ['ApplicantID','Data','UpdatedBy','UpdatedAt'],
   Consents: ['ApplicantID','ConsentVersion','Application','SensitiveData','ThirdParty','Declaration','ConsentedAt'],
@@ -332,7 +332,7 @@ function isOpen_(j){
 function jobView_(j){
   return {id:j.PositionID,nameTH:j.PositionNameTH,nameEN:j.PositionNameEN,department:j.Department,description:j.JobDescription,
     qualifications:j.Qualifications,vacancies:j.Vacancies,openDate:j.OpenDate,closeDate:j.CloseDate,status:j.Status,location:j.Location,
-    salary:j.SalaryRange,showSalary:j.ShowSalary==='TRUE'};
+    salary:j.SalaryRange,showSalary:j.ShowSalary==='TRUE',company:j.Company||'',companyName:companyNames_()[j.Company]||''};
 }
 function jobsCacheKey_(){ return 'jobs:'+today_(); }
 function apiListJobs_(){
@@ -358,6 +358,7 @@ function apiSaveJob_(d,user){
     j.PositionNameTH=str_(d.nameTH,200); j.PositionNameEN=str_(d.nameEN,200); j.Department=str_(d.department,100);
     j.JobDescription=str_(d.description,5000); j.Qualifications=str_(d.qualifications,5000); j.Vacancies=String(Math.max(0,parseInt(d.vacancies,10)||0));
     j.OpenDate=str_(d.openDate,10); j.CloseDate=str_(d.closeDate,10); j.Status=d.status; j.Location=str_(d.location,100);
+    if(d.company && COMPANY_CODES_.indexOf(d.company)<0) fail_('สังกัดไม่ถูกต้อง'); j.Company=str_(d.company,4);
     j.SalaryRange=str_(d.salary,100); j.ShowSalary=d.showSalary?'TRUE':'FALSE'; j.UpdatedAt=now_();
     if(isNew) insert_('JobPositions',[j]); else update_('JobPositions',j._row,j);
     CacheService.getScriptCache().remove(jobsCacheKey_());
@@ -370,15 +371,18 @@ function apiDeleteJob_(d,user){
     deleteWhere_('JobPositions','PositionID',d.id); CacheService.getScriptCache().remove(jobsCacheKey_()); log_(user.username,'DELETE_JOB',d.id); return true;
   });
 }
-function summary_(a){
-  return {id:a.ApplicantID,date:a.ApplicationDate,positionId:a.PositionID,position:a.PositionName,department:a.Department,
+function summary_(a,cm){
+  cm=cm||companyMap_(); var nm=companyNames_();
+  return {company:cm[a.PositionID]||'',companyName:nm[cm[a.PositionID]]||'',id:a.ApplicantID,date:a.ApplicationDate,positionId:a.PositionID,position:a.PositionName,department:a.Department,
     firstName:a.FirstName,lastName:a.LastName,phone:a.Phone,email:a.Email,status:a.ApplicationStatus,source:a.Source};
 }
-function apiDashboard_(){
-  var apps=readAll_('Applicants'), t=today_(), by=function(key){
+function apiDashboard_(d){
+  var apps=readAll_('Applicants'), cm=companyMap_(); if(d&&d.company) apps=apps.filter(function(a){return cm[a.PositionID]===d.company;});
+  var t=today_(), by=function(key){
     var m={}; apps.forEach(function(a){ var k=key(a)||'ไม่ระบุ'; m[k]=(m[k]||0)+1; }); return m; };
   return {total:apps.length, today:apps.filter(function(a){return a.ApplicationDate===t;}).length,
-    openJobs:readAll_('JobPositions').filter(isOpen_).length, status:by(function(a){return a.ApplicationStatus;}),
+    openJobs:readAll_('JobPositions').filter(function(j){return isOpen_(j)&&(!d||!d.company||j.Company===d.company);}).length,
+    companyBreakdown:(function(){ var nm=companyNames_(), m={}; readAll_('Applicants').forEach(function(a){ var k=nm[cm[a.PositionID]]||'ไม่ระบุสังกัด'; m[k]=(m[k]||0)+1; }); return m; })(), status:by(function(a){return a.ApplicationStatus;}),
     monthly:by(function(a){return a.ApplicationDate.slice(0,7);}), position:by(function(a){return a.PositionName;}),
     department:by(function(a){return a.Department;}), source:by(function(a){return a.Source;})};
 }
@@ -387,7 +391,7 @@ var INTERVIEW_STAGE_=['Interview Scheduled','Interviewed'];
 function apiApplicants_(d,user){
   var list=readAll_('Applicants');
   if(user.role==='interviewer') list=list.filter(function(a){return INTERVIEW_STAGE_.indexOf(a.ApplicationStatus)>=0;});
-  return list.map(summary_).reverse();
+  var cm=companyMap_(); return list.map(function(a){return summary_(a,cm);}).reverse();
 }
 function one_(name,id){ var r=find_(name,'ApplicantID',id); r.forEach(function(x){delete x._row;}); return r; }
 function apiApplicant_(d,user){
@@ -487,7 +491,7 @@ function purgeExpired(){
 // ===== Pdpa.gs =====
 /** ===== PDPA: Privacy Notice, Consent Ledger, Settings, Dashboard ===== */
 var SETTING_KEYS_ = ['companyTH','companyEN','address','phone','email','hrEmail','dpoEmail','dsrChannel','deletionApprover',
-  'retentionRejectedMonths','retentionWithdrawnMonths','retentionHiredMonths','retentionFutureConsentMonths','inviteOnly'];
+  'retentionRejectedMonths','retentionWithdrawnMonths','retentionHiredMonths','retentionFutureConsentMonths','inviteOnly','company1','company2','company3'];
 var PUBLIC_SETTING_KEYS_ = ['companyTH','companyEN','address','phone','email','dpoEmail','dsrChannel'];
 /** โหมดลิงก์เชิญ: ค่าเริ่มต้นเปิด (ไม่แสดงตำแหน่งสาธารณะ ต้องมีลิงก์ที่มีรหัสจาก HR) */
 function inviteOnly_(){ return settings_().inviteOnly!=='FALSE'; }
@@ -498,6 +502,11 @@ function apiGetJob_(d){
   if(!j||!isOpen_(j)||(inviteOnly_()&&str_(d.key,40)!==applyKey_(j.PositionID))) fail_('ลิงก์สมัครงานไม่ถูกต้องหรือปิดรับสมัครแล้ว / Invalid or closed application link');
   var v=jobView_(j); if(!v.showSalary) v.salary=''; return v;
 }
+/** สังกัด: C1-C3 ชื่อกำหนดใน PdpaSettings (company1-3) */
+var COMPANY_CODES_=['C1','C2','C3'];
+function companyNames_(){ var s=settings_(); return {C1:s.company1,C2:s.company2,C3:s.company3}; }
+/** แผนที่ รหัสตำแหน่ง -> รหัสบริษัท สำหรับผู้สมัครทั้งหมด */
+function companyMap_(){ var m={}; readAll_('JobPositions').forEach(function(j){ m[j.PositionID]=j.Company||''; }); return m; }
 function settings_(){ var o={}; SETTING_KEYS_.forEach(function(k){o[k]='';}); readAll_('PdpaSettings').forEach(function(r){ if(o.hasOwnProperty(r.Key)) o[r.Key]=r.Value; }); return o; }
 function noticeView_(n,withMeta){
   var v={version:n.Version,status:n.Status,effectiveDate:n.EffectiveDate,titleTH:n.TitleTH,bodyTH:n.BodyTH,titleEN:n.TitleEN,bodyEN:n.BodyEN};
@@ -574,9 +583,10 @@ function expiry_(a,cons,s){
 function pdpaRows_(){
   var s=settings_(), acks={}, cons=consentState_(readAll_('ConsentLedger'));
   readAll_('PrivacyAcks').forEach(function(r){acks[r.ApplicantID]=r;});
+  var cm=companyMap_(), nm=companyNames_();
   return readAll_('Applicants').map(function(a){
     var k=acks[a.ApplicantID], c=cons[a.ApplicantID];
-    return {id:a.ApplicantID,name:a.FirstName+' '+a.LastName,position:a.PositionName,status:a.ApplicationStatus,
+    return {companyName:nm[cm[a.PositionID]]||'',id:a.ApplicantID,name:a.FirstName+' '+a.LastName,position:a.PositionName,status:a.ApplicationStatus,
       noticeVersion:k?k.NoticeVersion:'',ackStatus:k?'Acknowledged':'Not recorded',ackAt:k?k.AckAt:'',
       consentStatus:c?(c.Action==='GIVEN'?'Given':'Withdrawn'):'Not given',consentAt:c&&c.Action==='GIVEN'?c.At:'',withdrawnAt:c&&c.Action==='WITHDRAWN'?c.At:'',
       expiry:expiry_(a,c,s)};
@@ -658,6 +668,11 @@ function upgradePdpa(){
     var sh=ss.insertSheet(name), c=MAIN_SHEETS[name];
     sh.getRange(1,1,1,c.length).setValues([c]).setFontWeight('bold').setBackground('#C8102E').setFontColor('#FFFFFF'); sh.setFrozenRows(1);
   });
+  var jp=ss.getSheetByName('JobPositions'), cols=MAIN_SHEETS.JobPositions;
+  if(jp && !String(jp.getRange(1,cols.length).getValue())){
+    if(jp.getMaxColumns()<cols.length) jp.insertColumnsAfter(jp.getMaxColumns(),cols.length-jp.getMaxColumns());
+    jp.getRange(1,cols.length).setValue('Company').setFontWeight('bold').setBackground('#C8102E').setFontColor('#FFFFFF');
+  }
   seedPdpa_(); log_('system','UPGRADE_PDPA','');
 }
 

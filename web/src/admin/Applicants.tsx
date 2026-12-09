@@ -1,3 +1,4 @@
+import { useCompanies } from './Companies';
 import { useState } from 'react';
 import { ArrowLeft, Download, FileText } from 'lucide-react';
 import { useLoad, type Call, type User } from './Admin';
@@ -7,27 +8,28 @@ import { EDU_LEVELS, emptyForm, DISEASES, type Dict, type Form } from '../lib/ty
 import { flatten } from '../pages/Apply';
 
 export const STATUSES = ['New Application', 'Under Review', 'Shortlisted', 'Interview Scheduled', 'Interviewed', 'Passed', 'Rejected', 'Hired'];
-type Row = { id: string; date: string; position: string; department: string; firstName: string; lastName: string; phone: string; email: string; status: string; positionId: string };
+type Row = { companyName?: string; company?: string; id: string; date: string; position: string; department: string; firstName: string; lastName: string; phone: string; email: string; status: string; positionId: string };
 
 export default function Applicants({ call, user }: { call: Call; user: User }) {
   const { value, error, reload } = useLoad<Row[]>(call, 'applicants');
   const [q, setQ] = useState(''); const [pos, setPos] = useState(''); const [status, setStatus] = useState(''); const [from, setFrom] = useState(''); const [to, setTo] = useState('');
-  const [id, setId] = useState('');
+  const [id, setId] = useState(''); const [co, setCo] = useState(''); const companies = useCompanies(call);
   if (id) return <Detail key={id} id={id} call={call} user={user} back={() => { setId(''); reload(); }} />;
   const rows = (value || []).filter(r => `${r.firstName} ${r.lastName} ${r.id}`.toLowerCase().includes(q.toLowerCase())
-    && (!pos || r.position === pos) && (!status || r.status === status) && (!from || r.date >= from) && (!to || r.date <= to));
+    && (!co || r.company === co) && (!pos || r.position === pos) && (!status || r.status === status) && (!from || r.date >= from) && (!to || r.date <= to));
   return <div className="space-y-4">
     <ErrorBox msg={error} />
     <div className="card grid gap-3 p-4 sm:grid-cols-3 lg:grid-cols-5">
       <Field label="ค้นหาชื่อ / เลขที่" value={q} onChange={setQ} />
+      {companies.length > 0 && <Field label="สังกัดบริษัท" value={co} onChange={setCo} options={companies} />}
       <Field label="ตำแหน่ง" value={pos} onChange={setPos} options={[...new Set((value || []).map(r => r.position))]} />
       <Field label="สถานะ" value={status} onChange={setStatus} options={STATUSES} />
       <Field label="ตั้งแต่วันที่" type="date" value={from} onChange={setFrom} /><Field label="ถึงวันที่" type="date" value={to} onChange={setTo} />
     </div>
     <div className="card overflow-x-auto"><table className="w-full min-w-[700px] text-sm">
-      <thead className="bg-ink text-left text-white"><tr>{['เลขที่', 'วันที่', 'ชื่อ - สกุล', 'ตำแหน่ง', 'โทรศัพท์', 'สถานะ'].map(h => <th key={h} className="p-3">{h}</th>)}</tr></thead>
+      <thead className="bg-ink text-left text-white"><tr>{['เลขที่', 'วันที่', 'ชื่อ - สกุล', 'สังกัด', 'ตำแหน่ง', 'โทรศัพท์', 'สถานะ'].map(h => <th key={h} className="p-3">{h}</th>)}</tr></thead>
       <tbody>{rows.map(r => <tr key={r.id} className="cursor-pointer border-t hover:bg-red-50" onClick={() => setId(r.id)}>
-        <td className="p-3"><button className="font-medium text-brand underline">{r.id}</button></td><td className="p-3">{r.date}</td><td className="p-3">{r.firstName} {r.lastName}</td><td className="p-3">{r.position}</td><td className="p-3">{r.phone}</td><td className="p-3"><span className="rounded-full bg-soft px-3 py-1">{r.status}</span></td></tr>)}</tbody>
+        <td className="p-3"><button className="font-medium text-brand underline">{r.id}</button></td><td className="p-3">{r.date}</td><td className="p-3">{r.firstName} {r.lastName}</td><td className="p-3">{r.companyName || '—'}</td><td className="p-3">{r.position}</td><td className="p-3">{r.phone}</td><td className="p-3"><span className="rounded-full bg-soft px-3 py-1">{r.status}</span></td></tr>)}</tbody>
     </table>{!rows.length && <p className="p-6 text-center text-gray-500">{value ? 'ไม่พบรายการ' : 'กำลังโหลด…'}</p>}</div>
   </div>;
 }

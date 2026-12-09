@@ -9,7 +9,7 @@ var MAIN_SHEETS = {
   Skills: ['ApplicantID','LanguageSkills','ComputerSkills','DrivingSkills','OtherSkills'],
   Family: ['ApplicantID','FamilyInformation'],
   Additional: ['ApplicantID','AdditionalInformation'],
-  JobPositions: ['PositionID','PositionNameTH','PositionNameEN','Department','JobDescription','Qualifications','Vacancies','OpenDate','CloseDate','Status','Location','SalaryRange','ShowSalary','CreatedAt','UpdatedAt'],
+  JobPositions: ['PositionID','PositionNameTH','PositionNameEN','Department','JobDescription','Qualifications','Vacancies','OpenDate','CloseDate','Status','Location','SalaryRange','ShowSalary','CreatedAt','UpdatedAt','Company'],
   Interview: ['ApplicantID','InterviewType','Interviewer','InterviewDate','InterviewComments','CompetencyAssessment','Result','UpdatedBy','UpdatedAt'],
   Probation: ['ApplicantID','Data','UpdatedBy','UpdatedAt'],
   Consents: ['ApplicantID','ConsentVersion','Application','SensitiveData','ThirdParty','Declaration','ConsentedAt'],

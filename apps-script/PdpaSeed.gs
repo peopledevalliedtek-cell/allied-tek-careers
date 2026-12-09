@@ -35,5 +35,10 @@ function upgradePdpa(){
     var sh=ss.insertSheet(name), c=MAIN_SHEETS[name];
     sh.getRange(1,1,1,c.length).setValues([c]).setFontWeight('bold').setBackground('#C8102E').setFontColor('#FFFFFF'); sh.setFrozenRows(1);
   });
+  var jp=ss.getSheetByName('JobPositions'), cols=MAIN_SHEETS.JobPositions;
+  if(jp && !String(jp.getRange(1,cols.length).getValue())){
+    if(jp.getMaxColumns()<cols.length) jp.insertColumnsAfter(jp.getMaxColumns(),cols.length-jp.getMaxColumns());
+    jp.getRange(1,cols.length).setValue('Company').setFontWeight('bold').setBackground('#C8102E').setFontColor('#FFFFFF');
+  }
   seedPdpa_(); log_('system','UPGRADE_PDPA','');
 }

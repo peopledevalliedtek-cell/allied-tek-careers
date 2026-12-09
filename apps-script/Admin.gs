@@ -9,7 +9,7 @@ function isOpen_(j){
 function jobView_(j){
   return {id:j.PositionID,nameTH:j.PositionNameTH,nameEN:j.PositionNameEN,department:j.Department,description:j.JobDescription,
     qualifications:j.Qualifications,vacancies:j.Vacancies,openDate:j.OpenDate,closeDate:j.CloseDate,status:j.Status,location:j.Location,
-    salary:j.SalaryRange,showSalary:j.ShowSalary==='TRUE'};
+    salary:j.SalaryRange,showSalary:j.ShowSalary==='TRUE',company:j.Company||'',companyName:companyNames_()[j.Company]||''};
 }
 function jobsCacheKey_(){ return 'jobs:'+today_(); }
 function apiListJobs_(){
@@ -35,6 +35,7 @@ function apiSaveJob_(d,user){
     j.PositionNameTH=str_(d.nameTH,200); j.PositionNameEN=str_(d.nameEN,200); j.Department=str_(d.department,100);
     j.JobDescription=str_(d.description,5000); j.Qualifications=str_(d.qualifications,5000); j.Vacancies=String(Math.max(0,parseInt(d.vacancies,10)||0));
     j.OpenDate=str_(d.openDate,10); j.CloseDate=str_(d.closeDate,10); j.Status=d.status; j.Location=str_(d.location,100);
+    if(d.company && COMPANY_CODES_.indexOf(d.company)<0) fail_('สังกัดไม่ถูกต้อง'); j.Company=str_(d.company,4);
     j.SalaryRange=str_(d.salary,100); j.ShowSalary=d.showSalary?'TRUE':'FALSE'; j.UpdatedAt=now_();
     if(isNew) insert_('JobPositions',[j]); else update_('JobPositions',j._row,j);
     CacheService.getScriptCache().remove(jobsCacheKey_());
@@ -47,15 +48,18 @@ function apiDeleteJob_(d,user){
     deleteWhere_('JobPositions','PositionID',d.id); CacheService.getScriptCache().remove(jobsCacheKey_()); log_(user.username,'DELETE_JOB',d.id); return true;
   });
 }
-function summary_(a){
-  return {id:a.ApplicantID,date:a.ApplicationDate,positionId:a.PositionID,position:a.PositionName,department:a.Department,
+function summary_(a,cm){
+  cm=cm||companyMap_(); var nm=companyNames_();
+  return {company:cm[a.PositionID]||'',companyName:nm[cm[a.PositionID]]||'',id:a.ApplicantID,date:a.ApplicationDate,positionId:a.PositionID,position:a.PositionName,department:a.Department,
     firstName:a.FirstName,lastName:a.LastName,phone:a.Phone,email:a.Email,status:a.ApplicationStatus,source:a.Source};
 }
-function apiDashboard_(){
-  var apps=readAll_('Applicants'), t=today_(), by=function(key){
+function apiDashboard_(d){
+  var apps=readAll_('Applicants'), cm=companyMap_(); if(d&&d.company) apps=apps.filter(function(a){return cm[a.PositionID]===d.company;});
+  var t=today_(), by=function(key){
     var m={}; apps.forEach(function(a){ var k=key(a)||'ไม่ระบุ'; m[k]=(m[k]||0)+1; }); return m; };
   return {total:apps.length, today:apps.filter(function(a){return a.ApplicationDate===t;}).length,
-    openJobs:readAll_('JobPositions').filter(isOpen_).length, status:by(function(a){return a.ApplicationStatus;}),
+    openJobs:readAll_('JobPositions').filter(function(j){return isOpen_(j)&&(!d||!d.company||j.Company===d.company);}).length,
+    companyBreakdown:(function(){ var nm=companyNames_(), m={}; readAll_('Applicants').forEach(function(a){ var k=nm[cm[a.PositionID]]||'ไม่ระบุสังกัด'; m[k]=(m[k]||0)+1; }); return m; })(), status:by(function(a){return a.ApplicationStatus;}),
     monthly:by(function(a){return a.ApplicationDate.slice(0,7);}), position:by(function(a){return a.PositionName;}),
     department:by(function(a){return a.Department;}), source:by(function(a){return a.Source;})};
 }
@@ -64,7 +68,7 @@ var INTERVIEW_STAGE_=['Interview Scheduled','Interviewed'];
 function apiApplicants_(d,user){
   var list=readAll_('Applicants');
   if(user.role==='interviewer') list=list.filter(function(a){return INTERVIEW_STAGE_.indexOf(a.ApplicationStatus)>=0;});
-  return list.map(summary_).reverse();
+  var cm=companyMap_(); return list.map(function(a){return summary_(a,cm);}).reverse();
 }
 function one_(name,id){ var r=find_(name,'ApplicantID',id); r.forEach(function(x){delete x._row;}); return r; }
 function apiApplicant_(d,user){

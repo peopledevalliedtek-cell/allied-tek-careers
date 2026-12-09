@@ -6,7 +6,7 @@ export type Form = {
   skills: { language: Dict; computer: Dict; driving: Dict; activities: string };
   family: Family; health: Dict; extra: Dict;
 };
-export type Job = { id: string; nameTH: string; nameEN: string; department: string; description: string; qualifications: string; vacancies: string; openDate: string; closeDate: string; status: string; location: string; salary: string; showSalary: boolean; applyKey?: string };
+export type Job = { id: string; nameTH: string; nameEN: string; department: string; description: string; qualifications: string; vacancies: string; openDate: string; closeDate: string; status: string; location: string; salary: string; showSalary: boolean; applyKey?: string; company?: string; companyName?: string };
 export const EDU_LEVELS = ['ประถมศึกษา','มัธยมศึกษาตอนต้น','มัธยมศึกษาตอนปลาย / ปวช.','อนุปริญญา / ปวส.','ปริญญาตรี','สูงกว่าปริญญาตรี'];
 export const DISEASES: [string,string,string][] = [
   ['hypertension','ความดันโลหิตสูง','Hypertension'],['diabetes','เบาหวาน','Diabetes'],

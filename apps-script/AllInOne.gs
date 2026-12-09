@@ -16,7 +16,11 @@ var MAIN_SHEETS = {
   Consents: ['ApplicantID','ConsentVersion','Application','SensitiveData','ThirdParty','Declaration','ConsentedAt'],
   StatusHistory: ['ApplicantID','Status','Note','User','Timestamp'],
   Users: ['Username','DisplayName','Role','Salt','PasswordHash','Active','MustChange'],
-  SystemLogs: ['LogID','User','Action','RecordID','Timestamp']
+  SystemLogs: ['LogID','User','Action','RecordID','Timestamp'],
+  PrivacyNotices: ['Version','Status','EffectiveDate','TitleTH','BodyTH','TitleEN','BodyEN','CreatedBy','CreatedAt','UpdatedAt'],
+  PrivacyAcks: ['ApplicantID','NoticeVersion','AckAt','Channel'],
+  ConsentLedger: ['RecordID','ApplicantID','ConsentType','Action','NoticeVersion','Channel','At','By'],
+  PdpaSettings: ['Key','Value','UpdatedBy','UpdatedAt']
 };
 /** ข้อมูลอ่อนไหว: แยกเป็นอีกไฟล์ */
 var SENSITIVE_SHEETS = { SensitiveData: ['ApplicantID','Identity','Health','LegalHistory'] };
@@ -91,7 +95,7 @@ function doPost(e){
 function out_(o){ return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 function fail_(msg,code){ var e=new Error(msg); e.isUser=true; e.code=code; throw e; }
 
-var PUBLIC_ = { listJobs:apiListJobs_, submit:apiSubmit_, login:apiLogin_ };
+var PUBLIC_ = { listJobs:apiListJobs_, submit:apiSubmit_, login:apiLogin_, privacy:apiPrivacy_ };
 /** action -> [ฟังก์ชัน, บทบาทที่อนุญาต] */
 function protected_(){
   var HR=['admin','hr'], ALL=['admin','hr','interviewer'];
@@ -102,6 +106,9 @@ function protected_(){
     deleteApplicant:[apiDeleteApplicant_,['admin']],
     jobs:[apiJobs_,HR], saveJob:[apiSaveJob_,HR], deleteJob:[apiDeleteJob_,HR],
     saveInterview:[apiSaveInterview_,ALL], saveProbation:[apiSaveProbation_,HR],
+    pdpaDashboard:[apiPdpaDashboard_,HR], pdpaRecords:[apiPdpaRecords_,HR], consentHistory:[apiConsentHistory_,HR], recordConsent:[apiRecordConsent_,HR],
+    notices:[apiNotices_,HR], saveNotice:[apiSaveNotice_,HR], publishNotice:[apiPublishNotice_,HR],
+    pdpaSettings:[apiPdpaSettings_,HR], savePdpaSettings:[apiSavePdpaSettings_,['admin']],
     users:[apiUsers_,['admin']], saveUser:[apiSaveUser_,['admin']], logs:[apiLogs_,['admin']]
   };
 }
@@ -242,6 +249,7 @@ function apiSubmit_(d){
   if(!/^0\d{8,9}$/.test(str_(p.mobile).replace(/[\s-]/g,''))) fail_('เบอร์โทรศัพท์ไม่ถูกต้อง');
   if(str_(p.email) && !/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(str_(p.email))) fail_('อีเมลไม่ถูกต้อง');
   if(!c.application||!c.sensitive||!c.thirdParty||!c.declaration) fail_('กรุณาให้ความยินยอมและรับรองข้อมูลให้ครบ');
+  if(!c.privacyAck) fail_('กรุณารับทราบประกาศความเป็นส่วนตัว');
   var job=find_('JobPositions','PositionID',str_(f.positionId,20))[0];
   if(!job||!isOpen_(job)) fail_('ตำแหน่งงานนี้ปิดรับสมัครแล้ว');
   var blobs=[checkFile_(files.photo,'photo','photo'), checkFile_(files.signature,'signature','signature')];
@@ -286,6 +294,9 @@ function apiSubmit_(d){
     insert_('Family',[{ApplicantID:id,FamilyInformation:f.family||{}}]);
     insert_('Additional',[{ApplicantID:id,AdditionalInformation:pick_(x,['upcountry','upcountryReason','nightShift','nightShiftReason','overtime','overtimeReason','hasRelative','relativeName','relativeDept','relativeRelation','source','referrerName','referrerDept','referrerRelation'])}]);
     insert_('Consents',[{ApplicantID:id,ConsentVersion:CONSENT_VERSION,Application:'TRUE',SensitiveData:'TRUE',ThirdParty:'TRUE',Declaration:'TRUE',ConsentedAt:t}]);
+    var nv=noticeForPublic_().version;
+    insert_('PrivacyAcks',[{ApplicantID:id,NoticeVersion:nv,AckAt:t,Channel:'web-application'}]);
+    if(c.futureConsent===true) insert_('ConsentLedger',[{RecordID:Utilities.getUuid(),ApplicantID:id,ConsentType:'FUTURE_POSITIONS',Action:'GIVEN',NoticeVersion:nv,Channel:'web-application',At:t,By:'applicant'}]);
     insert_('StatusHistory',[{ApplicantID:id,Status:STATUSES[0],Note:'',User:'applicant',Timestamp:t}]);
     // เขียน Applicants เป็นรายการสุดท้าย: แถวนี้คือหลักฐานว่าบันทึกครบ
     insert_('Applicants',[{ApplicantID:id,ApplicationDate:today_(),PositionID:job.PositionID,PositionName:job.PositionNameTH,FirstName:per.firstName,LastName:per.lastName,
@@ -449,7 +460,15 @@ function removeApplicant_(id,who){
   DriveApp.getFolderById(a.FolderID).setTrashed(true);
   ['PersonalInformation','SensitiveData','EmergencyContacts','Education','Training','WorkExperience','Skills','Family','Additional','Interview','Probation','Consents','StatusHistory','Applicants']
     .forEach(function(s){ deleteWhere_(s,'ApplicantID',id); });
+  anonymizeEvidence_(id);
   log_(who,'DELETE_APPLICANT',id);
+}
+/** หลักฐานการรับทราบ/ความยินยอมเก็บไว้ได้แต่ต้องไม่ระบุตัวบุคคล: แทนที่เลขใบสมัครด้วยค่าแฮชทางเดียว */
+function anonymizeEvidence_(id){
+  var anon='DELETED-'+hex_(Utilities.computeHmacSha256Signature(id,prop_('PEPPER'))).slice(0,12);
+  ['PrivacyAcks','ConsentLedger'].forEach(function(s){
+    find_(s,'ApplicantID',id).forEach(function(r){ r.ApplicantID=anon; update_(s,r._row,r); });
+  });
 }
 function apiDeleteApplicant_(d,user){ return withLock_(function(){ removeApplicant_(d.id,user.username); return true; }); }
 /** ตั้ง trigger รายวันเมื่อกำหนด RETENTION_MONTHS > 0 (ไม่ลบผู้ที่รับเข้าทำงาน) */
@@ -461,6 +480,174 @@ function purgeExpired(){
     readAll_('Applicants').filter(function(a){return a.ApplicationStatus!=='Hired' && a.UpdatedAt.slice(0,10)<limit;})
       .slice(0,30).forEach(function(a){ removeApplicant_(a.ApplicantID,'retention'); });
   });
+}
+
+// ===== Pdpa.gs =====
+/** ===== PDPA: Privacy Notice, Consent Ledger, Settings, Dashboard ===== */
+var SETTING_KEYS_ = ['companyTH','companyEN','address','phone','email','hrEmail','dpoEmail','dsrChannel','deletionApprover',
+  'retentionRejectedMonths','retentionWithdrawnMonths','retentionHiredMonths','retentionFutureConsentMonths'];
+var PUBLIC_SETTING_KEYS_ = ['companyTH','companyEN','address','phone','email','dpoEmail','dsrChannel'];
+function settings_(){ var o={}; SETTING_KEYS_.forEach(function(k){o[k]='';}); readAll_('PdpaSettings').forEach(function(r){ if(o.hasOwnProperty(r.Key)) o[r.Key]=r.Value; }); return o; }
+function noticeView_(n,withMeta){
+  var v={version:n.Version,status:n.Status,effectiveDate:n.EffectiveDate,titleTH:n.TitleTH,bodyTH:n.BodyTH,titleEN:n.TitleEN,bodyEN:n.BodyEN};
+  if(withMeta){ v.createdBy=n.CreatedBy; v.createdAt=n.CreatedAt; v.updatedAt=n.UpdatedAt; } return v;
+}
+/** ฉบับที่ใช้อยู่ (Active); ถ้ายังไม่เผยแพร่ ใช้ฉบับร่างล่าสุดและแจ้งว่า provisional */
+function noticeForPublic_(){
+  var all=readAll_('PrivacyNotices'), act=all.filter(function(n){return n.Status==='Active';}).pop();
+  if(act) return Object.assign(noticeView_(act),{provisional:false});
+  var d=all.pop();
+  return d ? Object.assign(noticeView_(d),{version:d.Version+'-draft',provisional:true}) : {version:'NONE',provisional:true,titleTH:'',bodyTH:'',titleEN:'',bodyEN:''};
+}
+function apiPrivacy_(){
+  var s=settings_(), pub={}; PUBLIC_SETTING_KEYS_.forEach(function(k){pub[k]=s[k];});
+  return {notice:noticeForPublic_(),company:pub};
+}
+function apiNotices_(){ return readAll_('PrivacyNotices').map(function(n){return noticeView_(n,true);}).reverse(); }
+function checkVersion_(v){ if(!/^\d{1,2}\.\d{1,2}$/.test(v)) fail_('เวอร์ชันต้องเป็นรูปแบบ 1.0'); }
+/** สร้างฉบับใหม่ หรือแก้ฉบับร่างเท่านั้น (ฉบับที่เผยแพร่แล้วแก้ไม่ได้ ต้องออกเวอร์ชันใหม่) */
+function apiSaveNotice_(d,user){
+  var ver=str_(d.version,10); checkVersion_(ver);
+  if(!str_(d.titleTH)||!str_(d.bodyTH)) fail_('กรุณากรอกหัวข้อและเนื้อหาภาษาไทย');
+  return withLock_(function(){
+    var n=find_('PrivacyNotices','Version',ver)[0], isNew=!n;
+    if(n && n.Status!=='Draft') fail_('ประกาศที่เผยแพร่แล้วแก้ไขไม่ได้ กรุณาสร้างเวอร์ชันใหม่');
+    n=n||{Version:ver,Status:'Draft',CreatedBy:user.username,CreatedAt:now_()};
+    n.TitleTH=str_(d.titleTH,300); n.BodyTH=str_(d.bodyTH,30000); n.TitleEN=str_(d.titleEN,300); n.BodyEN=str_(d.bodyEN,30000);
+    n.EffectiveDate=str_(d.effectiveDate,10); n.UpdatedAt=now_();
+    if(isNew) insert_('PrivacyNotices',[n]); else update_('PrivacyNotices',n._row,n);
+    log_(user.username,'SAVE_NOTICE',ver); return true;
+  });
+}
+function apiPublishNotice_(d,user){
+  return withLock_(function(){
+    var n=find_('PrivacyNotices','Version',str_(d.version,10))[0];
+    if(!n) fail_('ไม่พบประกาศ'); if(n.Status!=='Draft') fail_('เผยแพร่ได้เฉพาะฉบับร่าง');
+    if(!n.BodyEN) fail_('กรุณากรอกเนื้อหาภาษาอังกฤษก่อนเผยแพร่');
+    readAll_('PrivacyNotices').filter(function(x){return x.Status==='Active';}).forEach(function(x){ x.Status='Archived'; update_('PrivacyNotices',x._row,x); });
+    n.Status='Active'; n.EffectiveDate=n.EffectiveDate||today_(); n.UpdatedAt=now_(); update_('PrivacyNotices',n._row,n);
+    log_(user.username,'PUBLISH_NOTICE',n.Version); return true;
+  });
+}
+function apiPdpaSettings_(){ return settings_(); }
+function apiSavePdpaSettings_(d,user){
+  return withLock_(function(){
+    var cur=readAll_('PdpaSettings'), t=now_();
+    SETTING_KEYS_.forEach(function(k){
+      if(!d.hasOwnProperty(k)) return;
+      var v=str_(d[k],1000);
+      if(/Months$/.test(k) && v!=='' && !/^\d{1,3}$/.test(v)) fail_('ระยะเวลาเก็บต้องเป็นจำนวนเดือน (ตัวเลข)');
+      var r=cur.filter(function(x){return x.Key===k;})[0];
+      if(r){ if(r.Value!==v){ r.Value=v; r.UpdatedBy=user.username; r.UpdatedAt=t; update_('PdpaSettings',r._row,r); log_(user.username,'SAVE_SETTING:'+k,''); } }
+      else if(v!==''){ insert_('PdpaSettings',[{Key:k,Value:v,UpdatedBy:user.username,UpdatedAt:t}]); log_(user.username,'SAVE_SETTING:'+k,''); }
+    });
+    return true;
+  });
+}
+/** สถานะความยินยอมล่าสุดจาก ledger (append-only) */
+function consentState_(ledger){
+  var m={}; ledger.forEach(function(r){ if(r.ConsentType==='FUTURE_POSITIONS') m[r.ApplicantID]=r; }); return m;
+}
+function addMonths_(dateStr,m){
+  var p=dateStr.slice(0,10).split('-'); var d=new Date(Number(p[0]),Number(p[1])-1+m,Number(p[2]));
+  return Utilities.formatDate(d,'Asia/Bangkok','yyyy-MM-dd');
+}
+/** วันครบกำหนดเก็บ: ใช้เฉพาะเมื่อ HR ตั้งค่าเดือนไว้แล้ว (ไม่กำหนดค่าเอง) */
+function expiry_(a,cons,s){
+  var key=a.ApplicationStatus==='Hired'?'retentionHiredMonths':a.ApplicationStatus==='Rejected'?'retentionRejectedMonths':
+    (cons&&cons.Action==='GIVEN')?'retentionFutureConsentMonths':'';
+  if(a.ApplicationStatus==='Withdrawn') key='retentionWithdrawnMonths';
+  var m=key&&s[key]; if(!m) return '';
+  return addMonths_(a.UpdatedAt||a.CreatedAt,Number(m));
+}
+function pdpaRows_(){
+  var s=settings_(), acks={}, cons=consentState_(readAll_('ConsentLedger'));
+  readAll_('PrivacyAcks').forEach(function(r){acks[r.ApplicantID]=r;});
+  return readAll_('Applicants').map(function(a){
+    var k=acks[a.ApplicantID], c=cons[a.ApplicantID];
+    return {id:a.ApplicantID,name:a.FirstName+' '+a.LastName,position:a.PositionName,status:a.ApplicationStatus,
+      noticeVersion:k?k.NoticeVersion:'',ackStatus:k?'Acknowledged':'Not recorded',ackAt:k?k.AckAt:'',
+      consentStatus:c?(c.Action==='GIVEN'?'Given':'Withdrawn'):'Not given',consentAt:c&&c.Action==='GIVEN'?c.At:'',withdrawnAt:c&&c.Action==='WITHDRAWN'?c.At:'',
+      expiry:expiry_(a,c,s)};
+  });
+}
+function apiPdpaRecords_(d,user){
+  var q=str_(d.q,80).toLowerCase(), rows=pdpaRows_();
+  if(q) rows=rows.filter(function(r){return r.id.toLowerCase().indexOf(q)>=0||r.name.toLowerCase().indexOf(q)>=0;});
+  withLock_(function(){ log_(user.username,'VIEW_PDPA_RECORDS',q?'search':''); });
+  return rows.reverse().slice(0,300);
+}
+function apiPdpaDashboard_(d,user){
+  var rows=pdpaRows_(), t=today_(), soon=addMonths_(t,0), in30=Utilities.formatDate(new Date(Date.now()+30*86400000),'Asia/Bangkok','yyyy-MM-dd');
+  var deleted=readAll_('SystemLogs').filter(function(l){return l.Action==='DELETE_APPLICANT';}).length;
+  return {total:rows.length,
+    acknowledged:rows.filter(function(r){return r.ackStatus==='Acknowledged';}).length,
+    consentGiven:rows.filter(function(r){return r.consentStatus==='Given';}).length,
+    consentNotGiven:rows.filter(function(r){return r.consentStatus!=='Given';}).length,
+    dsrPending:0, // เฟส 2
+    nearExpiry:rows.filter(function(r){return r.expiry && r.expiry>t && r.expiry<=in30;}).length,
+    expired:rows.filter(function(r){return r.expiry && r.expiry<=t;}).length,
+    deleted:deleted, retentionConfigured:SETTING_KEYS_.slice(-4).some(function(k){return !!settings_()[k];}),
+    activeNotice:noticeForPublic_().version,
+    recent:rows.slice(-8).reverse()};
+}
+function apiConsentHistory_(d,user){
+  var id=str_(d.id,30);
+  var res={acks:find_('PrivacyAcks','ApplicantID',id).map(function(r){return {version:r.NoticeVersion,at:r.AckAt,channel:r.Channel};}),
+    ledger:find_('ConsentLedger','ApplicantID',id).map(function(r){return {type:r.ConsentType,action:r.Action,version:r.NoticeVersion,channel:r.Channel,at:r.At,by:r.By};})};
+  withLock_(function(){ log_(user.username,'VIEW_CONSENT_HISTORY',id); });
+  return res;
+}
+/** HR บันทึกการให้/ถอนความยินยอมตามคำขอของผู้สมัคร: เพิ่มแถวใหม่เสมอ ไม่แก้ของเดิม */
+function apiRecordConsent_(d,user){
+  if(['GIVEN','WITHDRAWN'].indexOf(d.action)<0) fail_('การดำเนินการไม่ถูกต้อง');
+  var ch=str_(d.channel,40); if(!ch) fail_('กรุณาระบุช่องทางที่ได้รับคำขอ');
+  return withLock_(function(){
+    getApplicant_(d.id);
+    insert_('ConsentLedger',[{RecordID:Utilities.getUuid(),ApplicantID:d.id,ConsentType:'FUTURE_POSITIONS',Action:d.action,NoticeVersion:noticeForPublic_().version,Channel:'hr-'+ch,At:now_(),By:user.username}]);
+    log_(user.username,'CONSENT_'+d.action,d.id); return true;
+  });
+}
+
+// ===== PdpaSeed.gs =====
+/** ฉบับร่างประกาศความเป็นส่วนตัวเริ่มต้น (ต้องให้ DPO/ฝ่ายกฎหมายตรวจก่อนเผยแพร่) ข้อมูลที่ยังไม่ทราบใช้ [ ] ให้ HR กรอก */
+var NOTICE_TH_ = [
+'1. ผู้ควบคุมข้อมูลส่วนบุคคล\nบริษัท อัลลายด์-เทค (ประเทศไทย) จำกัด (Allied-Tek (Thailand) Co., Ltd.) ช่องทางติดต่อปรากฏด้านล่างของหน้านี้',
+'2. วัตถุประสงค์ในการเก็บรวบรวมข้อมูล\n(ก) พิจารณาคุณสมบัติ ติดต่อ นัดสัมภาษณ์ และประเมินผู้สมัครสำหรับตำแหน่งที่สมัคร\n(ข) เตรียมการเข้าทำสัญญาจ้างและเอกสารที่เกี่ยวข้องในกรณีที่ผู้สมัครผ่านการคัดเลือก\n(ค) ปฏิบัติตามกฎหมายที่เกี่ยวข้อง และใช้ก่อ ใช้ หรือป้องกันสิทธิเรียกร้องทางกฎหมาย\n(ง) (ไม่บังคับ) เก็บข้อมูลไว้พิจารณาตำแหน่งงานอื่นที่เหมาะสมในอนาคต เฉพาะผู้ที่ให้ความยินยอมเพิ่มเติม',
+'3. ประเภทข้อมูลที่เก็บรวบรวม\nข้อมูลระบุตัวตนและติดต่อ ประวัติการศึกษา การอบรม ประวัติการทำงาน ทักษะ ข้อมูลครอบครัวและบุคคลอ้างอิง รูปถ่าย ลายมือชื่อ Resume และเอกสารแนบ รวมถึงข้อมูลอ่อนไหว ได้แก่ เชื้อชาติ ศาสนา ข้อมูลสุขภาพ และประวัติอาชญากรรม ตามที่ปรากฏในแบบฟอร์มใบสมัคร F-PM-01',
+'4. แหล่งที่มาของข้อมูล\nข้อมูลทั้งหมดได้จากผู้สมัครโดยตรงผ่านแบบฟอร์มสมัครงานออนไลน์ และข้อมูลที่เกิดจากกระบวนการคัดเลือก เช่น ผลการสัมภาษณ์',
+'5. ฐานกฎหมายในการประมวลผล\n- ข้อมูลทั่วไปเพื่อพิจารณาและดำเนินการสมัครงาน: การดำเนินการตามคำขอของเจ้าของข้อมูลก่อนเข้าทำสัญญา และประโยชน์โดยชอบด้วยกฎหมายของบริษัทในการคัดเลือกบุคลากร\n- ข้อมูลอ่อนไหว: ความยินยอมโดยชัดแจ้ง และ/หรือฐานอื่นตามที่กฎหมายกำหนด (ให้ DPO ยืนยัน)\n- การเก็บรักษาเพื่อปฏิบัติตามกฎหมายและก่อ/ใช้/ป้องกันสิทธิเรียกร้อง: หน้าที่ตามกฎหมายและประโยชน์โดยชอบด้วยกฎหมาย\n- การเก็บข้อมูลเพื่อพิจารณาตำแหน่งในอนาคต: ความยินยอม (ให้หรือไม่ให้ก็ได้ และไม่กระทบการสมัครตำแหน่งปัจจุบัน)',
+'6. ผู้ที่อาจได้รับข้อมูล\nเจ้าหน้าที่ฝ่ายบุคคลและผู้บริหาร/ผู้สัมภาษณ์ของหน่วยงานที่รับสมัคร ที่ได้รับอนุญาตเท่านั้น และผู้ให้บริการระบบจัดเก็บข้อมูลของบริษัท (Google Workspace) [DPO ตรวจสอบรายชื่อผู้ให้บริการอื่น ๆ]',
+'7. การส่งหรือโอนข้อมูลไปต่างประเทศ\nระบบจัดเก็บข้อมูลบนบริการคลาวด์ของ Google ซึ่งอาจมีเซิร์ฟเวอร์ในต่างประเทศ [DPO ตรวจสอบมาตรการคุ้มครองที่เหมาะสม]',
+'8. ระยะเวลาการเก็บรักษา\nตามนโยบายการเก็บรักษาข้อมูลที่บริษัทกำหนด [ระบุระยะเวลาแยกตามประเภทผู้สมัครในหน้าตั้งค่า]  เมื่อครบกำหนดบริษัทจะลบหรือทำให้ไม่สามารถระบุตัวบุคคลได้ เว้นแต่มีหน้าที่ตามกฎหมายต้องเก็บต่อ',
+'9. มาตรการรักษาความปลอดภัย\nจำกัดสิทธิ์การเข้าถึงตามบทบาท แยกการจัดเก็บข้อมูลอ่อนไหว เข้ารหัสการส่งข้อมูล (HTTPS) บันทึกประวัติการเข้าถึงและแก้ไข และตรวจสอบเป็นระยะ',
+'10. สิทธิของเจ้าของข้อมูล\nท่านมีสิทธิขอเข้าถึงและขอรับสำเนา ขอแก้ไข ขอให้ลบหรือทำลาย ขอระงับการใช้ คัดค้านการประมวลผล ขอถอนความยินยอม และร้องเรียนต่อสำนักงานคณะกรรมการคุ้มครองข้อมูลส่วนบุคคล ทั้งนี้เป็นไปตามเงื่อนไขของกฎหมาย การถอนความยินยอมไม่กระทบการประมวลผลที่ได้ทำไปแล้วก่อนถอน',
+'11. วิธีการใช้สิทธิ\nติดต่อบริษัทตามช่องทางด้านล่าง ระบุเลขที่ใบสมัครและอีเมลที่ใช้สมัคร บริษัทจะตรวจสอบตัวตนก่อนดำเนินการ'].join('\n\n');
+var NOTICE_EN_ = [
+'1. Data controller\nAllied-Tek (Thailand) Co., Ltd. Contact details appear at the bottom of this page.',
+'2. Purposes\n(a) Assess qualifications, contact, interview and evaluate you for the position applied for.\n(b) Prepare an employment contract and related documents if you are selected.\n(c) Comply with applicable laws and establish, exercise or defend legal claims.\n(d) (Optional) Retain your data to consider you for other suitable positions in the future, only if you give separate consent.',
+'3. Data we collect\nIdentity and contact data, education, training, work history, skills, family and reference contacts, photo, signature, resume and attachments, and sensitive data (race, religion, health, criminal record) as requested in application form F-PM-01.',
+'4. Source\nYou provide the data directly through the online application form; additional data arises from the selection process, such as interview results.',
+'5. Legal bases\n- General data to process your application: steps at your request before entering a contract, and the company\'s legitimate interest in recruitment.\n- Sensitive data: explicit consent and/or other bases permitted by law (to be confirmed by the DPO).\n- Retention required by law and to establish/exercise/defend legal claims: legal obligation and legitimate interest.\n- Retention for future positions: consent (optional, and it does not affect your current application).',
+'6. Recipients\nAuthorised HR staff, and executives/interviewers of the hiring department, and the company\'s storage provider (Google Workspace). [DPO to confirm any other providers]',
+'7. Cross-border transfer\nData is stored on Google cloud services which may use servers outside Thailand. [DPO to confirm safeguards]',
+'8. Retention\nAccording to the retention policy set by the company [periods per applicant type are configured in settings]. When due, data is deleted or anonymised unless the law requires further retention.',
+'9. Security measures\nRole-based access, separate storage for sensitive data, encryption in transit (HTTPS), access and change logs, and periodic review.',
+'10. Your rights\nYou may request access and a copy, rectification, erasure, restriction, object to processing, withdraw consent, and complain to the Personal Data Protection Committee Office, subject to legal conditions. Withdrawal does not affect processing done before withdrawal.',
+'11. How to exercise your rights\nContact us via the channels below with your application number and the email used to apply. We will verify your identity before acting.'].join('\n\n');
+function seedPdpa_(){
+  if(!readAll_('PrivacyNotices').length)
+    insert_('PrivacyNotices',[{Version:'1.0',Status:'Draft',EffectiveDate:'',TitleTH:'ประกาศความเป็นส่วนตัวสำหรับผู้สมัครงาน',BodyTH:NOTICE_TH_,TitleEN:'Privacy Notice for Job Applicants',BodyEN:NOTICE_EN_,CreatedBy:'system',CreatedAt:now_(),UpdatedAt:now_()}]);
+}
+/** ผู้ใช้ระบบเดิม: รันครั้งเดียวหลังอัปเดตโค้ด เพื่อเพิ่มชีต PDPA และฉบับร่างประกาศ (ไม่แตะข้อมูลเดิม) */
+function upgradePdpa(){
+  var ss=SpreadsheetApp.openById(prop_('SPREADSHEET_ID'));
+  ['PrivacyNotices','PrivacyAcks','ConsentLedger','PdpaSettings'].forEach(function(name){
+    if(ss.getSheetByName(name)) return;
+    var sh=ss.insertSheet(name), c=MAIN_SHEETS[name];
+    sh.getRange(1,1,1,c.length).setValues([c]).setFontWeight('bold').setBackground('#C8102E').setFontColor('#FFFFFF'); sh.setFrozenRows(1);
+  });
+  seedPdpa_(); log_('system','UPGRADE_PDPA','');
 }
 
 // ===== Setup.gs =====
@@ -481,6 +668,7 @@ function setup(){
   insert_('Users',[{Username:'admin',DisplayName:'Administrator',Role:'admin',Salt:salt,PasswordHash:hashPassword_(pw,salt),Active:'TRUE',MustChange:'TRUE'}]);
   props_().deleteProperty('ADMIN_PASSWORD');
   ScriptApp.newTrigger('purgeExpired').timeBased().everyDays(1).atHour(2).create();
+  seedPdpa_();
   log_('system','SETUP','');
 }
 function createBook_(title,sheets,folder,propName){

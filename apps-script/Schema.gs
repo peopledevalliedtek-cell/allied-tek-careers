@@ -15,7 +15,11 @@ var MAIN_SHEETS = {
   Consents: ['ApplicantID','ConsentVersion','Application','SensitiveData','ThirdParty','Declaration','ConsentedAt'],
   StatusHistory: ['ApplicantID','Status','Note','User','Timestamp'],
   Users: ['Username','DisplayName','Role','Salt','PasswordHash','Active','MustChange'],
-  SystemLogs: ['LogID','User','Action','RecordID','Timestamp']
+  SystemLogs: ['LogID','User','Action','RecordID','Timestamp'],
+  PrivacyNotices: ['Version','Status','EffectiveDate','TitleTH','BodyTH','TitleEN','BodyEN','CreatedBy','CreatedAt','UpdatedAt'],
+  PrivacyAcks: ['ApplicantID','NoticeVersion','AckAt','Channel'],
+  ConsentLedger: ['RecordID','ApplicantID','ConsentType','Action','NoticeVersion','Channel','At','By'],
+  PdpaSettings: ['Key','Value','UpdatedBy','UpdatedAt']
 };
 /** ข้อมูลอ่อนไหว: แยกเป็นอีกไฟล์ */
 var SENSITIVE_SHEETS = { SensitiveData: ['ApplicantID','Identity','Health','LegalHistory'] };

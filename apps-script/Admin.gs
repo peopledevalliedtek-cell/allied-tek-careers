@@ -138,7 +138,15 @@ function removeApplicant_(id,who){
   DriveApp.getFolderById(a.FolderID).setTrashed(true);
   ['PersonalInformation','SensitiveData','EmergencyContacts','Education','Training','WorkExperience','Skills','Family','Additional','Interview','Probation','Consents','StatusHistory','Applicants']
     .forEach(function(s){ deleteWhere_(s,'ApplicantID',id); });
+  anonymizeEvidence_(id);
   log_(who,'DELETE_APPLICANT',id);
+}
+/** หลักฐานการรับทราบ/ความยินยอมเก็บไว้ได้แต่ต้องไม่ระบุตัวบุคคล: แทนที่เลขใบสมัครด้วยค่าแฮชทางเดียว */
+function anonymizeEvidence_(id){
+  var anon='DELETED-'+hex_(Utilities.computeHmacSha256Signature(id,prop_('PEPPER'))).slice(0,12);
+  ['PrivacyAcks','ConsentLedger'].forEach(function(s){
+    find_(s,'ApplicantID',id).forEach(function(r){ r.ApplicantID=anon; update_(s,r._row,r); });
+  });
 }
 function apiDeleteApplicant_(d,user){ return withLock_(function(){ removeApplicant_(d.id,user.username); return true; }); }
 /** ตั้ง trigger รายวันเมื่อกำหนด RETENTION_MONTHS > 0 (ไม่ลบผู้ที่รับเข้าทำงาน) */

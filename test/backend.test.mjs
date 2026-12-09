@@ -6,7 +6,7 @@ const no = (r, re) => { assert.equal(r.ok, false); if (re) assert.match(r.error 
 const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2]).toString('base64'), pdf = Buffer.from('%PDF-1.4 x').toString('base64');
 let admin, job, appId;
 const login = (u, p, n) => { const t = ok(call('login', { username: u, password: p })).token; ok(call('changePassword', { oldPassword: p, newPassword: n }, t)); return t; };
-const payload = (extra = {}) => ({ requestId: crypto.randomUUID(), consent: { application: true, sensitive: true, thirdParty: true, declaration: true },
+const payload = (extra = {}) => ({ requestId: crypto.randomUUID(), consent: { application: true, sensitive: true, thirdParty: true, declaration: true, privacyAck: true },
   form: { positionId: job.id, expectedSalary: '20000', personal: { firstName: '=HYPERLINK("x")', lastName: 'ใจดี', mobile: '0812345678', birthDate: '1995-01-01', idCard: '1101700230708', religion: 'พุทธ' }, work: [{ company: 'A' }], extra: { source: 'Facebook' } },
   files: { photo: { type: 'image/png', data: png }, signature: { type: 'image/png', data: png }, resume: { type: 'application/pdf', data: pdf }, formPdf: { type: 'application/pdf', data: pdf } }, ...extra });
 
@@ -70,4 +70,47 @@ test('ลบข้อมูลตาม PDPA', () => {
   no(call('deleteJob', { id: job.id }, admin));
   ok(call('deleteApplicant', { id: appId }, admin));
   for (const b of g.books.values()) for (const s of b.sheets) if (s.name !== 'SystemLogs') assert.ok(!JSON.stringify(s.rows).includes(appId), s.name);
+});
+
+test('PDPA: ต้องรับทราบประกาศ, consent เพิ่มเติมแยกและไม่บังคับ, ledger เป็น append-only', () => {
+  const p = payload(); delete p.consent.privacyAck; no(call('submit', p), /รับทราบ/);
+  const withFuture = ok(call('submit', payload({ consent: { application: true, sensitive: true, thirdParty: true, declaration: true, privacyAck: true, futureConsent: true } }))).applicantId;
+  const without = ok(call('submit', payload())).applicantId;
+  const rows = ok(call('pdpaRecords', {}, admin));
+  const a = rows.find(r => r.id === withFuture), b = rows.find(r => r.id === without);
+  assert.equal(a.consentStatus, 'Given'); assert.equal(b.consentStatus, 'Not given'); assert.equal(a.ackStatus, 'Acknowledged');
+  assert.match(a.noticeVersion, /^1\.0/);
+  ok(call('recordConsent', { id: withFuture, action: 'WITHDRAWN', channel: 'email' }, admin));
+  const h = ok(call('consentHistory', { id: withFuture }, admin));
+  assert.deepEqual(h.ledger.map(x => x.action), ['GIVEN', 'WITHDRAWN']);
+  assert.equal(ok(call('pdpaRecords', { q: withFuture }, admin))[0].consentStatus, 'Withdrawn');
+  no(call('recordConsent', { id: withFuture, action: 'WITHDRAWN' }, admin), /ช่องทาง/);
+});
+test('PDPA: เวอร์ชันประกาศ แก้ได้เฉพาะ Draft, เผยแพร่แล้วเก็บฉบับเก่า, ผู้สมัครเห็นฉบับที่ใช้', () => {
+  assert.equal(ok(call('privacy', {})).notice.provisional, true);
+  ok(call('publishNotice', { version: '1.0' }, admin));
+  assert.equal(ok(call('privacy', {})).notice.version, '1.0');
+  no(call('saveNotice', { version: '1.0', titleTH: 'x', bodyTH: 'y' }, admin), /เผยแพร่แล้ว/);
+  ok(call('saveNotice', { version: '1.1', titleTH: 'ใหม่', bodyTH: 'เนื้อหา', titleEN: 'New', bodyEN: 'Body' }, admin));
+  ok(call('publishNotice', { version: '1.1' }, admin));
+  const list = ok(call('notices', {}, admin));
+  assert.deepEqual(list.map(n => n.status), ['Active', 'Archived']);
+  const id = ok(call('submit', payload())).applicantId;
+  assert.equal(ok(call('pdpaRecords', { q: id }, admin))[0].noticeVersion, '1.1');
+});
+test('PDPA: settings/retention ไม่กำหนดเองเมื่อว่าง, เฉพาะ admin แก้ settings, คำนวณวันครบกำหนดเมื่อตั้งค่า, audit', () => {
+  const t = ok(call('pdpaDashboard', {}, admin)); assert.equal(t.expired, 0); assert.equal(t.retentionConfigured, false); assert.ok(t.acknowledged >= 3);
+  ok(call('saveUser', { username: 'hr1', name: 'HR', role: 'hr', active: true, password: 'HrTemp123456' }, admin));
+  const hr = login('hr1', 'HrTemp123456', 'HrNew1234567');
+  no(call('savePdpaSettings', { dpoEmail: 'x@y.com' }, hr), /FORBIDDEN/);
+  ok(call('pdpaRecords', {}, hr));
+  ok(call('saveUser', { username: 'iv1', name: 'IV', role: 'interviewer', active: true, password: 'IvTemp123456' }, admin));
+  const iv = login('iv1', 'IvTemp123456', 'IvNew1234567'); no(call('pdpaRecords', {}, iv), /FORBIDDEN/); no(call('notices', {}, iv), /FORBIDDEN/);
+  no(call('savePdpaSettings', { retentionRejectedMonths: 'abc' }, admin), /เดือน/);
+  ok(call('savePdpaSettings', { dpoEmail: 'dpo@example.com', retentionFutureConsentMonths: '12' }, admin));
+  assert.equal(ok(call('privacy', {})).company.dpoEmail, 'dpo@example.com');
+  assert.equal(ok(call('pdpaSettings', {}, hr)).hrEmail, '');
+  const rows = ok(call('pdpaRecords', {}, admin)); assert.ok(rows.every(r => r.expiry === '' || /^\d{4}-\d\d-\d\d$/.test(r.expiry)));
+  const logs = ok(call('logs', {}, admin)).map(l => l.Action);
+  assert.ok(logs.includes('PUBLISH_NOTICE') && logs.includes('SAVE_SETTING:dpoEmail') && logs.includes('CONSENT_WITHDRAWN'));
 });

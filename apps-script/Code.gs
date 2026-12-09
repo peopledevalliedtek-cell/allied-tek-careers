@@ -14,7 +14,7 @@ function doPost(e){
 function out_(o){ return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 function fail_(msg,code){ var e=new Error(msg); e.isUser=true; e.code=code; throw e; }
 
-var PUBLIC_ = { listJobs:apiListJobs_, submit:apiSubmit_, login:apiLogin_ };
+var PUBLIC_ = { listJobs:apiListJobs_, submit:apiSubmit_, login:apiLogin_, privacy:apiPrivacy_ };
 /** action -> [ฟังก์ชัน, บทบาทที่อนุญาต] */
 function protected_(){
   var HR=['admin','hr'], ALL=['admin','hr','interviewer'];
@@ -25,6 +25,9 @@ function protected_(){
     deleteApplicant:[apiDeleteApplicant_,['admin']],
     jobs:[apiJobs_,HR], saveJob:[apiSaveJob_,HR], deleteJob:[apiDeleteJob_,HR],
     saveInterview:[apiSaveInterview_,ALL], saveProbation:[apiSaveProbation_,HR],
+    pdpaDashboard:[apiPdpaDashboard_,HR], pdpaRecords:[apiPdpaRecords_,HR], consentHistory:[apiConsentHistory_,HR], recordConsent:[apiRecordConsent_,HR],
+    notices:[apiNotices_,HR], saveNotice:[apiSaveNotice_,HR], publishNotice:[apiPublishNotice_,HR],
+    pdpaSettings:[apiPdpaSettings_,HR], savePdpaSettings:[apiSavePdpaSettings_,['admin']],
     users:[apiUsers_,['admin']], saveUser:[apiSaveUser_,['admin']], logs:[apiLogs_,['admin']]
   };
 }

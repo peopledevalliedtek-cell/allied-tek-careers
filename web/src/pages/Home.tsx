@@ -31,7 +31,7 @@ export function Layout({ children }: { children: ReactNode }) {
         <div className="mx-auto max-w-6xl space-y-1">
           <p className="font-semibold text-white">{COMPANY.name}</p>
           {[COMPANY.address, COMPANY.phone, COMPANY.email, COMPANY.line && `LINE: ${COMPANY.line}`].filter(Boolean).map(x => <p key={x}>{x}</p>)}
-          <p className="pt-2 text-gray-400">Grow Together · <Link to="/admin" className="underline">HR Login</Link></p>
+          <p className="pt-2 text-gray-400">Grow Together · <Link to="/privacy" className="underline">{t('ประกาศความเป็นส่วนตัว (Privacy Notice)', 'Privacy Notice')}</Link> · <Link to="/admin" className="underline">HR Login</Link></p>
         </div>
       </footer>
     </div>

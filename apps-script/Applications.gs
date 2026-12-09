@@ -18,6 +18,7 @@ function apiSubmit_(d){
   if(!/^0\d{8,9}$/.test(str_(p.mobile).replace(/[\s-]/g,''))) fail_('เบอร์โทรศัพท์ไม่ถูกต้อง');
   if(str_(p.email) && !/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(str_(p.email))) fail_('อีเมลไม่ถูกต้อง');
   if(!c.application||!c.sensitive||!c.thirdParty||!c.declaration) fail_('กรุณาให้ความยินยอมและรับรองข้อมูลให้ครบ');
+  if(!c.privacyAck) fail_('กรุณารับทราบประกาศความเป็นส่วนตัว');
   var job=find_('JobPositions','PositionID',str_(f.positionId,20))[0];
   if(!job||!isOpen_(job)) fail_('ตำแหน่งงานนี้ปิดรับสมัครแล้ว');
   var blobs=[checkFile_(files.photo,'photo','photo'), checkFile_(files.signature,'signature','signature')];
@@ -62,6 +63,9 @@ function apiSubmit_(d){
     insert_('Family',[{ApplicantID:id,FamilyInformation:f.family||{}}]);
     insert_('Additional',[{ApplicantID:id,AdditionalInformation:pick_(x,['upcountry','upcountryReason','nightShift','nightShiftReason','overtime','overtimeReason','hasRelative','relativeName','relativeDept','relativeRelation','source','referrerName','referrerDept','referrerRelation'])}]);
     insert_('Consents',[{ApplicantID:id,ConsentVersion:CONSENT_VERSION,Application:'TRUE',SensitiveData:'TRUE',ThirdParty:'TRUE',Declaration:'TRUE',ConsentedAt:t}]);
+    var nv=noticeForPublic_().version;
+    insert_('PrivacyAcks',[{ApplicantID:id,NoticeVersion:nv,AckAt:t,Channel:'web-application'}]);
+    if(c.futureConsent===true) insert_('ConsentLedger',[{RecordID:Utilities.getUuid(),ApplicantID:id,ConsentType:'FUTURE_POSITIONS',Action:'GIVEN',NoticeVersion:nv,Channel:'web-application',At:t,By:'applicant'}]);
     insert_('StatusHistory',[{ApplicantID:id,Status:STATUSES[0],Note:'',User:'applicant',Timestamp:t}]);
     // เขียน Applicants เป็นรายการสุดท้าย: แถวนี้คือหลักฐานว่าบันทึกครบ
     insert_('Applicants',[{ApplicantID:id,ApplicationDate:today_(),PositionID:job.PositionID,PositionName:job.PositionNameTH,FirstName:per.firstName,LastName:per.lastName,

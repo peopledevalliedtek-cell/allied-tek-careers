@@ -15,6 +15,7 @@ function setup(){
   insert_('Users',[{Username:'admin',DisplayName:'Administrator',Role:'admin',Salt:salt,PasswordHash:hashPassword_(pw,salt),Active:'TRUE',MustChange:'TRUE'}]);
   props_().deleteProperty('ADMIN_PASSWORD');
   ScriptApp.newTrigger('purgeExpired').timeBased().everyDays(1).atHour(2).create();
+  seedPdpa_();
   log_('system','SETUP','');
 }
 function createBook_(title,sheets,folder,propName){

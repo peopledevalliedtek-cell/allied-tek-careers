@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 export type Lang = 'th' | 'en';
 export const LangCtx = createContext<{ lang: Lang; setLang: (l: Lang) => void }>({ lang: 'th', setLang: () => {} });
+export const useLang = () => useContext(LangCtx);
 export const useT = () => { const { lang } = useContext(LangCtx); return (th: string, en: string) => lang === 'th' ? th : en; };
 export const BASE = import.meta.env.BASE_URL.replace(/\/$/, '');
 export const go = (to: string) => { history.pushState(null, '', BASE + to); dispatchEvent(new PopStateEvent('popstate')); window.scrollTo(0, 0); };

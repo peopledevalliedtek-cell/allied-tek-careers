@@ -6,6 +6,7 @@ import { Logo } from '../pages/Home';
 import Dashboard from './Dashboard';
 import Applicants from './Applicants';
 import Jobs from './Jobs';
+import Pdpa from './Pdpa';
 import { Users, Logs } from './System';
 
 export type User = { username: string; name: string; role: 'admin' | 'hr' | 'interviewer'; mustChange: boolean };
@@ -35,7 +36,7 @@ export default function Admin() {
   const { user } = session;
   if (user.mustChange) return <ChangePassword call={call} done={() => save({ ...session, user: { ...user, mustChange: false } })} />;
   const tabs: [string, string][] = user.role === 'interviewer' ? [['applicants', 'ผู้สมัครรอสัมภาษณ์']]
-    : [['dashboard', 'Dashboard'], ['applicants', 'ผู้สมัคร'], ['jobs', 'ตำแหน่งงาน'], ...(user.role === 'admin' ? [['users', 'ผู้ใช้งาน'], ['logs', 'ประวัติระบบ']] as [string, string][] : [])];
+    : [['dashboard', 'Dashboard'], ['applicants', 'ผู้สมัคร'], ['jobs', 'ตำแหน่งงาน'], ['pdpa', 'PDPA'], ...(user.role === 'admin' ? [['users', 'ผู้ใช้งาน'], ['logs', 'ประวัติระบบ']] as [string, string][] : [])];
   const current = tab || tabs[0][0];
   return (
     <div className="min-h-screen bg-soft">
@@ -49,6 +50,7 @@ export default function Admin() {
         {current === 'dashboard' && <Dashboard call={call} />}
         {current === 'applicants' && <Applicants call={call} user={user} />}
         {current === 'jobs' && <Jobs call={call} />}
+        {current === 'pdpa' && <Pdpa call={call} role={user.role} />}
         {current === 'users' && <Users call={call} />}
         {current === 'logs' && <Logs call={call} />}
       </main>

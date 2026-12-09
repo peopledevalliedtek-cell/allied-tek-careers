@@ -2,7 +2,7 @@ import { useContext, useEffect, useRef, useState } from 'react';
 import { Check, Plus, Trash2, User } from 'lucide-react';
 import { api, blobToUpload, saveBlob, type Upload } from '../lib/api';
 import { COMPANY } from '../config';
-import { ErrorBox, Field, Grid, LangCtx, Link, Section, useT, type Opt } from '../lib/ui';
+import { BASE, ErrorBox, Field, Grid, LangCtx, Link, Section, useT, type Opt } from '../lib/ui';
 import { DISEASES, EDU_LEVELS, emptyForm, todayISO, type Dict, type Form } from '../lib/types';
 import { useJobs } from './Home';
 import Signature from './Signature';
@@ -22,7 +22,8 @@ export default function Apply({ initial }: { initial: string }) {
   const [step, setStep] = useState(0);
   const [photo, setPhoto] = useState(''); const [signature, setSignature] = useState('');
   const [resume, setResume] = useState<File | null>(null); const [docs, setDocs] = useState<File[]>([]);
-  const [consent, setConsent] = useState({ application: false, sensitive: false, thirdParty: false, declaration: false });
+  const [consent, setConsent] = useState({ application: false, sensitive: false, thirdParty: false, declaration: false, privacyAck: false });
+  const [future, setFuture] = useState(false);
   const [error, setError] = useState(''); const [busy, setBusy] = useState(''); const [website, setWebsite] = useState('');
   const [done, setDone] = useState<{ applicantId: string; submittedAt: string; pdf?: Blob; annex?: Blob | null } | null>(null);
   const requestId = useRef(crypto.randomUUID());
@@ -91,7 +92,7 @@ export default function Apply({ initial }: { initial: string }) {
         resume: resume ? await blobToUpload(resume) : undefined,
         documents: await Promise.all(docs.map(blobToUpload)),
       };
-      const r = await api('submit', { requestId: requestId.current, form: f, consent, files, website });
+      const r = await api('submit', { requestId: requestId.current, form: f, consent: { ...consent, futureConsent: future }, files, website });
       setDone({ ...r, pdf: pdf.form, annex: pdf.annex }); window.scrollTo(0, 0);
     } catch (e: any) { setError(e.message); } finally { setBusy(''); }
   }
@@ -253,10 +254,13 @@ export default function Apply({ initial }: { initial: string }) {
               <p>{t('ระยะเวลาเก็บรักษา: ', 'Retention: ')}{COMPANY.retention || t('ตามนโยบายของบริษัท', 'per company policy')}</p>
               <p>{t('ท่านมีสิทธิขอเข้าถึง แก้ไข ลบ หรือถอนความยินยอม โดยติดต่อฝ่ายบุคคล', 'You may request access, correction, deletion or withdraw consent by contacting HR.')} {COMPANY.email}</p>
             </div>
+            <p className="mt-2 text-sm"><a href={BASE + '/privacy'} target="_blank" rel="noreferrer" className="font-medium text-brand underline" data-testid="privacy-link">{t('อ่านประกาศความเป็นส่วนตัวฉบับเต็ม', 'Read the full Privacy Notice')}</a></p>
+            <label className="mt-3 flex gap-2 rounded-xl border p-3 text-sm"><input data-testid="privacyAck" type="checkbox" checked={consent.privacyAck} onChange={e => setConsent({ ...consent, privacyAck: e.target.checked })} />{t('ข้าพเจ้าได้รับทราบประกาศความเป็นส่วนตัวสำหรับผู้สมัครงานของบริษัท Allied-Tek (Thailand) Co., Ltd. แล้ว', 'I have read and acknowledge the Privacy Notice for job applicants of Allied-Tek (Thailand) Co., Ltd.')}</label>
             <div className="mt-3 space-y-2 text-sm">{([['application', 'ยินยอมให้บริษัทเก็บรวบรวมและใช้ข้อมูลเพื่อการสมัครงาน', 'I consent to the use of my data for this application'], ['sensitive', 'ยินยอมโดยชัดแจ้งให้เก็บและใช้ข้อมูลอ่อนไหว', 'I explicitly consent to processing of my sensitive data'], ['thirdParty', 'ข้าพเจ้าได้รับความยินยอมจากบุคคลอื่นที่อ้างถึงในใบสมัครแล้ว', 'I have the consent of other people named in this application']] as const)
               .map(([k, th, en]) => <label key={k} className="flex gap-2"><input data-testid={k} type="checkbox" checked={consent[k]} onChange={e => setConsent({ ...consent, [k]: e.target.checked })} />{t(th, en)}</label>)}
               <label className="flex gap-2 rounded-xl border p-3"><input data-testid="declaration" type="checkbox" checked={consent.declaration} onChange={e => setConsent({ ...consent, declaration: e.target.checked })} />
                 <span>ข้าพเจ้าขอรับรองว่าเอกสารหลักฐานต่างๆที่ได้มอบให้กับบริษัท และการกรอกข้อมูลในใบสมัครงาน ถูกต้องครบถ้วนตามความเป็นจริงทุกประการ และยินยอมให้บริษัท เก็บรวบรวม ใช้ หรือเปิดเผยตามพรบ.คุ้มครองข้อมูลส่วนบุคคล พ.ศ.2562 หากภายหลังเข้าทำงานแล้วปรากฏว่า มีการปกปิดความจริง หรือข้อความตอนหนึ่งตอนใดเป็นเท็จ บริษัทจะถือว่าการ กระทำเช่นนั้นเป็นการกระทำความผิดอันเป็นกรณีร้ายแรง และเลิกจ้างได้ทันทีโดยมิต้องบอกกล่าวล่วงหน้า และ/หรือจ่ายเงินใดๆทั้งสิ้น</span></label></div>
+            <label className="mt-3 flex gap-2 rounded-xl border border-dashed p-3 text-sm"><input data-testid="futureConsent" type="checkbox" checked={future} onChange={e => setFuture(e.target.checked)} /><span>{t('(ไม่บังคับ) ข้าพเจ้ายินยอมให้บริษัทจัดเก็บข้อมูลการสมัครงานเพิ่มเติม เพื่อใช้พิจารณาตำแหน่งงานอื่นที่เหมาะสมในอนาคต', '(Optional) I consent to the company retaining my application data to consider me for other suitable positions in the future.')} <i className="block text-xs text-gray-500">{t('การเลือกหรือไม่เลือกข้อนี้ไม่กระทบการสมัครตำแหน่งปัจจุบัน และท่านถอนความยินยอมได้ภายหลัง', 'Choosing or not choosing this does not affect your current application, and you may withdraw at any time.')}</i></span></label>
             <p className="label mb-1 mt-4">{t('ลงลายมือชื่อผู้สมัคร', 'Applicant signature')} <b className="text-brand">*</b></p>
             <Signature value={signature} onChange={setSignature} />
           </Section>

@@ -23,7 +23,11 @@ var NOTICE_EN_ = [
 '9. Security measures\nRole-based access, separate storage for sensitive data, encryption in transit (HTTPS), access and change logs, and periodic review.',
 '10. Your rights\nYou may request access and a copy, rectification, erasure, restriction, object to processing, withdraw consent, and complain to the Personal Data Protection Committee Office, subject to legal conditions. Withdrawal does not affect processing done before withdrawal.',
 '11. How to exercise your rights\nContact us via the channels below with your application number and the email used to apply. We will verify your identity before acting.'].join('\n\n');
+/** ชื่อสังกัดเริ่มต้น (ใส่เฉพาะเมื่อยังว่าง; HR แก้ได้ในหน้า PDPA → ตั้งค่า) */
+var DEFAULT_COMPANIES_={company1:'Allied-Tek (ATT)',company2:'Allied-Tek Engineering (ATE)',company3:'Allied-Tek Therm'};
 function seedPdpa_(){
+  var have={}; readAll_('PdpaSettings').forEach(function(r){have[r.Key]=true;});
+  Object.keys(DEFAULT_COMPANIES_).forEach(function(k){ if(!have[k]) insert_('PdpaSettings',[{Key:k,Value:DEFAULT_COMPANIES_[k],UpdatedBy:'system',UpdatedAt:now_()}]); });
   if(!readAll_('PrivacyNotices').length)
     insert_('PrivacyNotices',[{Version:'1.0',Status:'Draft',EffectiveDate:'',TitleTH:'ประกาศความเป็นส่วนตัวสำหรับผู้สมัครงาน',BodyTH:NOTICE_TH_,TitleEN:'Privacy Notice for Job Applicants',BodyEN:NOTICE_EN_,CreatedBy:'system',CreatedAt:now_(),UpdatedAt:now_()}]);
 }
